@@ -1,6 +1,6 @@
 {
   "name": "guardrails",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Arnés para trabajar con agentes de IA sin perder el control: Git solo lo toca Fernando (hook que lo bloquea), flujo SDD con aprobaciones humanas, comandos /arranque, /cierre y /auditar, y plantillas para montar AGENTS.md, MEMORY.md, fallos con comprobación, evals y los guardarraíles en cada proyecto.",
   "author": {
     "name": "Fernando del Río"

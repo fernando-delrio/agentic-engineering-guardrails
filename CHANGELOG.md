@@ -1,5 +1,15 @@
 # Cambios
 
+## 0.3.0 — 21/12/2026
+
+Cierra el estudio de la forma de trabajar: el arnés ya no solo se monta, también se mide y cubre lo que hace falta cuando hay un modelo.
+
+- **`/guardrails:auditar` con 11 controles:** añade **Reglas repetidas** (aviso si `AGENTS.md` copia viñetas de un documento de norma de `docs/` en vez de citarlo) y **Resultados de evals** (aviso si hay casos sin ninguna ejecución guardada; fallo si el último resultado no está aceptado).
+- **Aprobación humana:** plantilla `aprobacion_humana.py` con su prueba. El agente propone, una persona aprueba o rechaza y solo una acción aprobada se ejecuta, una sola vez.
+- **Registro de llamadas en código:** plantilla `registro_de_llamadas.py` con su prueba. Una línea JSON por llamada, rechaza campos que el esquema no admite (nombres, teléfonos) y resume coste, duración y caché.
+- **`montar-guardarrailes`:** pasos 13 y 14 para las dos plantillas; el MCP pasa al 15.
+- Probado: 11 pruebas de las plantillas nuevas en un proyecto temporal, 20 del auditor y `claude plugin validate`.
+
 ## 0.2.1 — 21/12/2026
 
 - **Una sola norma:** plantilla `test_una_sola_norma.py`. Falla si `AGENTS.md` repite viñetas de la norma de estilo en vez de citarla, con una lista de excepciones para reglas distintas que se parecen. Probada antes en la tienda: dio 4 reglas repetidas en el `AGENTS.md` anterior y 0 en el nuevo.

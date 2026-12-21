@@ -4,6 +4,8 @@ Uso: python auditar.py [ruta_del_repositorio]
 Salida: un informe y el código 0 sin fallos o 1 si algún control falla. Los avisos no hacen fallar.
 """
 
+import difflib
+import json
 import re
 import sys
 from pathlib import Path
@@ -28,6 +30,11 @@ NO_AUTOMATIZABLE = "no automatizable"
 PENDIENTE = "pendiente"
 CARPETAS_DE_EVALS = ("evals", "docs/evals")
 MIN_CARACTERES_DE_MOTIVO = 8
+PALABRAS_DE_UNA_NORMA = ("estilo", "norma")
+UMBRAL_DE_REGLA_REPETIDA = 0.7
+MIN_CARACTERES_DE_VINETA = 40
+ADORNOS_DE_MARKDOWN = re.compile(r"[`*]")
+PATRONES_DE_RESULTADOS = ("evals/resultados/*.json", "docs/evals/resultados/*.json", "docs/*/resultados/*.json")
 
 
 class Control(NamedTuple):
@@ -170,6 +177,61 @@ def controlar_evals(raiz):
     return Control("Evals", AVISO, "Sin casos de evals; si el proyecto usa un modelo, hacen falta")
 
 
+def _vinetas(documento):
+    lineas = _leer(documento).splitlines()
+    vinetas = [ADORNOS_DE_MARKDOWN.sub("", linea[2:]).strip().lower() for linea in lineas if linea.startswith("- ")]
+    return [vineta for vineta in vinetas if len(vineta) >= MIN_CARACTERES_DE_VINETA]
+
+
+def _documentos_de_norma(raiz):
+    if not (raiz / "docs").exists():
+        return []
+    return [r for r in (raiz / "docs").rglob("*.md") if any(p in r.name.lower() for p in PALABRAS_DE_UNA_NORMA)]
+
+
+def _repetidas(vinetas, norma):
+    return [
+        vineta
+        for vineta in vinetas
+        if any(difflib.SequenceMatcher(None, vineta, regla).ratio() >= UMBRAL_DE_REGLA_REPETIDA for regla in norma)
+    ]
+
+
+def controlar_reglas_repetidas(raiz):
+    normas = _documentos_de_norma(raiz)
+    if not normas or not (raiz / "AGENTS.md").exists():
+        return Control("Reglas repetidas", NO_APLICA, "sin documento de norma en docs/")
+    vinetas_de_la_norma = [vineta for norma in normas for vineta in _vinetas(norma)]
+    repetidas = _repetidas(_vinetas(raiz / "AGENTS.md"), vinetas_de_la_norma)
+    if repetidas:
+        return Control("Reglas repetidas", AVISO, f"AGENTS.md repite {len(repetidas)} regla(s) de la norma; cítala en vez de copiarla")
+    return Control("Reglas repetidas", OK, "AGENTS.md no copia la norma")
+
+
+def _archivos_de_resultados(raiz):
+    return sorted({archivo for patron in PATRONES_DE_RESULTADOS for archivo in raiz.glob(patron)}, key=lambda a: a.name)
+
+
+def _tiene_casos(raiz):
+    return any((raiz / carpeta / "casos").exists() for carpeta in CARPETAS_DE_EVALS)
+
+
+def controlar_resultados_de_evals(raiz):
+    if not _tiene_casos(raiz):
+        return Control("Resultados de evals", NO_APLICA, "sin casos de evals")
+    archivos = _archivos_de_resultados(raiz)
+    if not archivos:
+        return Control("Resultados de evals", AVISO, "hay casos pero ninguna ejecución guardada: sin archivo de resultados, no hay medida")
+    ultimo = archivos[-1]
+    try:
+        resultado = json.loads(ultimo.read_text(encoding="utf-8"))
+    except ValueError:
+        return Control("Resultados de evals", FALLO, f"{ultimo.name} no es un JSON válido")
+    if resultado.get("aceptado") is True:
+        return Control("Resultados de evals", OK, f"{ultimo.name}: aceptado, tasa {resultado.get('tasa_de_acierto')}")
+    return Control("Resultados de evals", FALLO, f"{ultimo.name}: no aceptado, críticos en rojo {resultado.get('criticos_en_rojo')}")
+
+
 CONTROLES = (
     controlar_documentos_base,
     controlar_claude_importa_agents,
@@ -180,6 +242,8 @@ CONTROLES = (
     controlar_mapa_de_specs,
     controlar_errores_aprendidos,
     controlar_evals,
+    controlar_reglas_repetidas,
+    controlar_resultados_de_evals,
 )
 
 

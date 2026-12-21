@@ -38,7 +38,9 @@ Git ya lo protege siempre el hook de este plugin (`hooks/bloquear-git.js`). Los 
 10. **Frescura del repositorio** ([plantilla](plantillas/test_frescura_del_repositorio.py)): rutas que citan `AGENTS.md` y `CLAUDE.md`, enlaces del mapa de specs y límite de líneas de `MEMORY.md`. Si el proyecto tiene módulos con una regla de aislamiento en el lint, añade la prueba de que cada módulo está en la lista. Si hay una norma de estilo en un documento aparte, copia también [una sola norma](plantillas/test_una_sola_norma.py): `AGENTS.md` cita la norma y no repite sus reglas.
 11. **Evals** ([carpeta](plantillas/evals/)), solo si el proyecto usa un modelo: casos en JSON, ejecutor, regla de aceptación y resultados versionados, sin datos personales. Los casos adversarios (ignorar instrucciones, leer el prompt, pedir datos ajenos) son críticos.
 12. **Registro de llamadas** ([esquema](plantillas/registro_de_llamadas.schema.json)), solo si el proyecto usa un modelo: coste, duración, caché y resultado por llamada, con los importes que informa el proveedor y sin datos de clientes.
-13. **MCP del proyecto** (opcional): `.mcp.json` con los servidores que deben ser iguales en casa y en la oficina (por ejemplo, Chrome DevTools). Sin claves: van en variables de entorno.
+13. **Aprobación humana** ([plantilla](plantillas/aprobacion_humana.py) y [prueba](plantillas/test_aprobacion_humana.py)), solo si el agente del proyecto puede cambiar algo (enviar, borrar, pagar, escribir): propone, una persona aprueba y solo entonces se ejecuta. Mientras no exista, el agente tiene solo herramientas de lectura o la única ya validada.
+14. **Registro de llamadas en código** ([plantilla](plantillas/registro_de_llamadas.py) y [prueba](plantillas/test_registro_de_llamadas.py)): escribe una línea por llamada con el esquema del paso 12 y rechaza cualquier campo que no admita, incluidos nombres y teléfonos.
+15. **MCP del proyecto** (opcional): `.mcp.json` con los servidores que deben ser iguales en casa y en la oficina (por ejemplo, Chrome DevTools). Sin claves: van en variables de entorno.
 
 ## Comprobar que funciona
 

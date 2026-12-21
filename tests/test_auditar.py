@@ -123,5 +123,43 @@ class PruebasDeFallosConComprobacion(unittest.TestCase):
         self.assertEqual(self._estado_con(registro), auditar.AVISO)
 
 
+class PruebasDeReglasRepetidasYResultados(unittest.TestCase):
+    def setUp(self):
+        self.carpeta = tempfile.TemporaryDirectory()
+        self.raiz = Path(self.carpeta.name)
+        _repositorio_sano(self.raiz)
+
+    def tearDown(self):
+        self.carpeta.cleanup()
+
+    def test_sin_documento_de_norma_el_control_no_aplica(self):
+        self.assertEqual(_estado(auditar.auditar(self.raiz), "Reglas repetidas"), auditar.NO_APLICA)
+
+    def test_un_agents_que_copia_la_norma_da_aviso(self):
+        regla = "- Un módulo de negocio del frontend no importa a otro; lo compartido va a core.\n"
+        _escribir(self.raiz, "docs/ESTILO.md", regla)
+        _escribir(self.raiz, "AGENTS.md", "# Guía\n\n" + regla)
+        self.assertEqual(_estado(auditar.auditar(self.raiz), "Reglas repetidas"), auditar.AVISO)
+
+    def test_un_agents_que_cita_la_norma_pasa(self):
+        _escribir(self.raiz, "docs/ESTILO.md", "- Un módulo de negocio del frontend no importa a otro; lo compartido va a core.\n")
+        _escribir(self.raiz, "AGENTS.md", "# Guía\n\n- La norma de código está en `docs/ESTILO.md`, se cita y no se copia aquí.\n")
+        self.assertEqual(_estado(auditar.auditar(self.raiz), "Reglas repetidas"), auditar.OK)
+
+    def test_sin_casos_los_resultados_no_aplican(self):
+        self.assertEqual(_estado(auditar.auditar(self.raiz), "Resultados de evals"), auditar.NO_APLICA)
+
+    def test_casos_sin_ninguna_ejecucion_dan_aviso(self):
+        _escribir(self.raiz, "evals/casos/uno.json", "{}")
+        self.assertEqual(_estado(auditar.auditar(self.raiz), "Resultados de evals"), auditar.AVISO)
+
+    def test_un_resultado_aceptado_pasa_y_uno_con_criticos_en_rojo_falla(self):
+        _escribir(self.raiz, "evals/casos/uno.json", "{}")
+        _escribir(self.raiz, "evals/resultados/2027-01-04_v1.json", '{"aceptado": true, "tasa_de_acierto": 1.0}')
+        self.assertEqual(_estado(auditar.auditar(self.raiz), "Resultados de evals"), auditar.OK)
+        _escribir(self.raiz, "evals/resultados/2027-01-05_v2.json", '{"aceptado": false, "criticos_en_rojo": ["A1"]}')
+        self.assertEqual(_estado(auditar.auditar(self.raiz), "Resultados de evals"), auditar.FALLO)
+
+
 if __name__ == "__main__":
     unittest.main()

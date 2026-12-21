@@ -1,5 +1,5 @@
 ---
-description: Audita el repositorio contra el arnés (documentos base, permisos, memoria, rutas, mapa de specs, fallos con comprobación y evals) y da un informe. No cambia nada.
+description: Audita el repositorio contra el arnés (documentos base, permisos, memoria, rutas, mapa de specs, fallos con comprobación, evals con sus resultados y reglas repetidas) y da un informe. No cambia nada.
 argument-hint: "[ruta del repositorio, por defecto el actual]"
 ---
 
