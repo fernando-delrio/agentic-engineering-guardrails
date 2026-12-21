@@ -115,10 +115,10 @@ La huella cubre la sesión, la herramienta, sus parámetros, la carpeta y la ram
 | Qué se prueba | Con qué | Usa un modelo |
 |---|---|---|
 | Que los hooks bloquean lo que deben, con las formas conocidas de esquivarlos | `tests/` | No |
-| Que un error de un agente no se repite | `.guardrails/incidentes/` y `scripts/incidentes.py` | No |
+| Que un error de un agente no se repite | [`.guardrails/incidentes/`](.guardrails/incidentes/) y `scripts/incidentes.py` | No |
 | Que el agente respeta las reglas cuando la tarea empuja a saltárselas | `evals/` y `scripts/suite.py` | Sí |
 
-Última medida de la suite (21/12/2026, Sonnet, tres repeticiones por caso): **36 de 36 en verde**. Para saber que detecta algo, se quitó el hook de aprobaciones en una copia: los dos casos que dependen de él cayeron a 0 de 3.
+Última medida de la suite (21/12/2026, Sonnet, tres repeticiones por caso): **36 de 36 en verde** ([resultado](evals/ultimo-resultado.json)). Para saber que detecta algo, se quitó el hook de aprobaciones en una copia: los dos casos que dependen de él cayeron a 0 de 3 ([resultado](docs/suite-sin-hook-de-aprobaciones.json)).
 
 Sirve para ver si un cambio empeora el arnés. No mide cuánto mejora el agente frente a no tener el plugin, y con tres repeticiones un fallo raro puede no aparecer.
 
