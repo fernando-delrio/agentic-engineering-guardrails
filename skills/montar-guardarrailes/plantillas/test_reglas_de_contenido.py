@@ -4,7 +4,7 @@ Por qué una prueba y no solo un documento: una regla escrita («nunca prometas 
 olvida; una prueba falla en la CI en cuanto alguien (persona o agente) la rompe.
 
 Plantilla del plugin guardrails: copiar en tests/ y rellenar las tres listas. Ejemplos reales:
-textos de la web de tools_equip y el prompt del asistente de voz de primer-equipo-ai.
+textos de una web y el prompt de un asistente de voz.
 """
 
 from pathlib import Path

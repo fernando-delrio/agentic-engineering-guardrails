@@ -19,7 +19,7 @@ solo se dice cuándo leerlo. Si algo se vuelve regla fija en MEMORY.md, se sube 
 - Norma de estilo: `<comando>`
 
 ## Fundamentos (se aplican a todo el código)
-- Norma de Fernando: plugin `fernando-stack`, skill `estilo-codigo` (arrow functions, `const`, sin `else`/`switch`/`match`, errores solo en `intentar`, 20 líneas, 3 parámetros).
+- Norma de código: plugin `readfirst`, skill `code-style` (arrow functions, `const`, sin `else`/`switch`/`match`, errores solo en `intentar`, 20 líneas, 3 parámetros).
 - Ousterhout: módulos profundos con interfaz simple; nombres que se explican solos.
 - SOLID + SOC: un módulo, una razón para cambiar.
 - DRY · KISS · YAGNI · LOD.
@@ -38,7 +38,7 @@ solo se dice cuándo leerlo. Si algo se vuelve regla fija en MEMORY.md, se sube 
 ## Límites
 - ✅ Sin preguntar: leer, buscar, pasar pruebas y lint, editar código dentro de la tarea pedida.
 - ⚠️ Preguntar antes: añadir dependencias, cambiar el esquema, tocar la CI, borrar archivos, tocar servicios externos (cuentas, webhooks, datos reales).
-- 🚫 Nunca: `git add`, `commit` ni `push` (Git es de Fernando y un hook lo bloquea); secretos o datos personales en el repositorio; editar una migración aplicada.
+- 🚫 Nunca: `git add`, `commit` ni `push` (Git es de la persona y un hook lo bloquea); secretos o datos personales en el repositorio; editar una migración aplicada.
 
 ## Verificación
 - Nada se da por hecho sin pasar pruebas, lint y formato, y enseñar su salida real.

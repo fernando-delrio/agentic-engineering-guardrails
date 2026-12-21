@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    name: Pruebas en ${{ matrix.sistema }}
+    runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        sistema: [ubuntu-latest, windows-latest]
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Pruebas del plugin (incluye los casos del hook de Git)
+        run: python -m unittest discover -s tests -v
+
+      - name: Pruebas de las plantillas
+        working-directory: skills/montar-guardarrailes/plantillas
+        run: |
+          python -m pip install --quiet pytest
+          python -m pytest -q test_aprobacion_humana.py test_registro_de_llamadas.py
+
+      - name: Los JSON del plugin se pueden leer
+        shell: bash
+        run: git ls-files '*.json' | while read -r archivo; do python -m json.tool "$archivo" > /dev/null || exit 1; done

@@ -4,7 +4,7 @@
 Está en git para que casa y oficina vean lo mismo. Lo que se vuelve regla fija pasa a
 AGENTS.md; lo que ya no sirve se borra (git guarda el historial). -->
 
-**Última actualización:** DD/MM/AAAA, <ordenador: casa | oficina>, <quién: Fernando | Claude | Codex>
+**Última actualización:** DD/MM/AAAA, <ordenador: casa | oficina>, <quién: persona | agente>
 
 ## Estado actual
 - <3–5 líneas: qué funciona, qué está a medias, en qué rama.>

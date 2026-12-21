@@ -22,4 +22,4 @@ Solo lee. Sirve para saber, con cifras y sin fiarse de la sensación, si el proy
 - **Tabla** con cada control y su estado (`ok`, `aviso`, `fallo`, `n/a`).
 - **Fallos aprendidos con comprobación:** di cuántos hay de cada tipo (`con_comprobacion`, `no_automatizable`, `pendiente`, `sin_campo`, `ruta_rota`). Los `no_automatizable` y los `pendiente` no cuentan como cubiertos: son deuda visible, con su motivo.
 - **Lo más urgente:** el control que falla y la corrección concreta, sin aplicarla.
-- Si algún fallo cambia reglas del proyecto (`AGENTS.md`, `CLAUDE.md`), pide la aprobación a Fernando antes de tocarlo.
+- Si algún fallo cambia reglas del proyecto (`AGENTS.md`, `CLAUDE.md`), pide la aprobación a la persona antes de tocarlo.

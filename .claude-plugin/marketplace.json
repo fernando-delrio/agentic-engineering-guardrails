@@ -1,13 +1,13 @@
 {
   "name": "agentic-engineering-guardrails",
-  "description": "Guardarraíles de ingeniería con agentes de Fernando del Río.",
+  "description": "Guardarraíles para desarrollar software con agentes de IA.",
   "owner": {
     "name": "Fernando del Río"
   },
   "plugins": [
     {
       "name": "guardrails",
-      "description": "Git solo para Fernando, flujo SDD con aprobaciones, /arranque y /cierre, y plantillas del arnés para cada proyecto.",
+      "description": "Git solo para la persona, flujo SDD con aprobaciones, /arranque y /cierre, y plantillas del arnés para cada proyecto.",
       "source": "./",
       "category": "development"
     }

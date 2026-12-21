@@ -1,0 +1,39 @@
+{
+  "bloquear": [
+    "git add .",
+    "git commit -m x",
+    "git push origin main",
+    "git push --force",
+    "git -C . push",
+    "git -C \"C:/ruta con espacios\" push",
+    "git -C 'C:/ruta con espacios' commit -m x",
+    "git -c a=b push",
+    "git -c user.name=\"Una Persona\" commit -m x",
+    "git --no-pager push",
+    "git --git-dir .git push",
+    "git --git-dir=.git --work-tree=. add .",
+    "git --work-tree . add .",
+    "git.exe push",
+    "\"C:/Program Files/Git/cmd/git.exe\" push",
+    "GIT_DIR=. git push",
+    "cd repo && git push",
+    "bash -c 'git push'",
+    "git stage .",
+    "git \"push\"",
+    "Git push",
+    "git \\\n  push",
+    "git `\n  push"
+  ],
+  "permitir": [
+    "git status",
+    "git diff --stat",
+    "git log --grep push",
+    "git log --oneline -- commit.md",
+    "git -C . status",
+    "git --no-pager log",
+    "git stash list",
+    "git show HEAD:docs/push.md",
+    "ls .git/hooks/pre-push",
+    "npm run add"
+  ]
+}

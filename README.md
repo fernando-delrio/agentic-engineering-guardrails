@@ -1,26 +1,50 @@
-# agentic-engineering-guardrails
+# Agentic Engineering Guardrails
 
-Guardarraíles para trabajar con agentes de IA (Claude Code, Codex…) sin perder el control del proyecto. Es un **plugin de Claude Code** (`guardrails`) más plantillas para montar el arnés en cada repositorio.
+[![CI](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml/badge.svg)](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml) [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE)
 
-Sale de lo que se probó trabajando en `tools_equip` y `primer-equipo-ai` y de las fuentes de abajo, contrastadas en diciembre de 2026. La regla de oro: **la IA ejecuta, pero el responsable del proyecto eres tú.**
+**Un fallo arreglado sin comprobación sigue abierto.** Este plugin de Claude Code convierte los fallos reales de un proyecto en comprobaciones que se ejecutan, y demuestra que saltan si el fallo vuelve. La IA ejecuta; las decisiones son de una persona.
 
-Versión actual: **0.6.0**. Los cambios, en [CHANGELOG.md](CHANGELOG.md); lo que podría venir después, en [ESTUDIO_DE_FUTURO.md](ESTUDIO_DE_FUTURO.md).
+*A Claude Code plugin that turns real project failures into executable checks, proves each check catches the failure when it comes back, and keeps humans in charge of every decision. Docs in Spanish.*
 
-Va junto a [fernando-stack](https://github.com/fernando-delrio/fernando-stack): ese plugin dice **cómo se escribe el código**; este, **cómo se trabaja con los agentes**.
+- **Bloquea:** un hook impide que un agente haga `git add`, `commit` o `push`, con una suite de las formas conocidas de esquivarlo.
+- **Comprueba:** ejecuta la prueba de cada fallo aprendido y, con `--romper`, reintroduce el fallo para ver si la prueba lo detecta.
+- **Mejora:** junta las señales del arnés, propone un cambio, espera la aprobación de una persona y solo lo conserva si la medida lo respalda.
+
+## Pruébalo
+
+```bash
+claude plugin marketplace add fernando-delrio/agentic-engineering-guardrails
+claude plugin install guardrails@agentic-engineering-guardrails
+```
+
+Reinicia Claude Code y, en tu proyecto, lanza `/guardrails:auditar`. Salida real sobre un proyecto en desarrollo (resumida):
+
+```text
+[OK   ] Una sola fuente de reglas: CLAUDE.md importa AGENTS.md
+[OK   ] Memoria del proyecto: 50 de 50 líneas
+[OK   ] Permisos del agente: git add, commit, push y .env denegados
+[AVISO] Fallos con comprobación: 33 fallos: 25 con_comprobacion, 6 no_automatizable, 2 pendiente
+[AVISO] Resultados de evals: hay casos pero ninguna ejecución guardada: sin archivo de resultados, no hay medida
+
+0 fallos, 2 avisos.
+```
+
+Versión **0.7.0**, en desarrollo. [Cambios](CHANGELOG.md) · [Lo que viene](ESTUDIO_DE_FUTURO.md) · Cómo se escribe el código lo dice otro plugin, [readfirst](https://github.com/fernando-delrio/readfirst); este dice cómo se trabaja con los agentes.
 
 ## Qué trae
 
 | Pieza | Qué hace |
 |---|---|
-| **Hook `bloquear-git`** | Antes de cada comando de Bash o PowerShell, bloquea `git add`, `git commit` y `git push`, los lance Claude o un subagente, y le pide que dé los comandos a Fernando. Es la regla «Git es de Fernando» hecha código, en todos los proyectos |
+| **Hook `bloquear-git`** | Antes de cada comando de Bash o PowerShell, bloquea `git add`, `git commit` y `git push`, los lance el agente principal o un subagente, y le pide que dé los comandos a la persona. Reconoce las opciones globales, `git.exe`, las rutas con espacios y `git stage`. No ve un alias de Git ni una orden escondida en un script: es una barrera contra descuidos, no un sandbox |
 | **Comando `/guardrails:arranque`** | Al llegar a un ordenador: rama, si hay que hacer `git pull`, lo último que se hizo y el siguiente paso (de `MEMORY.md`, el plan y la spec activa). No cambia nada |
 | **Comando `/guardrails:cierre`** | Antes de irse: pasa las pruebas, actualiza `MEMORY.md` y el plan, resume la sesión y da los comandos de commit y push |
 | **Comando `/guardrails:auditar`** | Mide si el arnés sigue al día con **once controles** (documentos base, una sola fuente de reglas, memoria, permisos, pre-push, rutas citadas, mapa de specs, fallos con comprobación, evals, reglas repetidas y resultados de evals) y da un informe. Solo lee y no tiene dependencias. Sale con error si algo falla; los avisos no hacen fallar |
 | **Comando `/guardrails:comprobar`** | Ejecuta las pruebas que citan los fallos aprendidos y exige que pasen. Con `--romper` reintroduce el fallo (campo `Rompe:`) y exige que la prueba lo detecte: así se sabe que protege, no solo que existe |
 | **Comando `/guardrails:escalera`** | Dice en qué escalón está cada regla de `AGENTS.md`: mecánica (la vigila una prueba, un hook, la CI o un linter), documentada (solo remite a un documento) o prosa. Propone qué reglas subir a una comprobación y cuáles recortar. En desarrollo: es una heurística |
 | **Comando `/guardrails:panel`** | Abre en `127.0.0.1` una página que enseña en vivo qué agentes están dentro, cuáles han salido y qué se ha bloqueado, con una línea de tiempo por agente. Lo alimentan los hooks del plugin, que solo apuntan quién, qué herramienta y cuándo, nunca el comando. En desarrollo |
+| **Comando `/guardrails:mejorar`** | El ciclo de mejora del arnés: detecta señales, propone, espera la aprobación de una persona, mide antes y después y anota qué se conservó, qué no y qué se descartó. En desarrollo |
 | **Comando `/guardrails:fallo`** | Registra un fallo real en `ERRORES_APRENDIDOS.md` y no lo da por cerrado hasta que tenga su `Comprobación:`. Es la forma de que la capa de fallos a comprobaciones no dependa de acordarse |
-| **Skill `flujo-sdd`** | El flujo Spec-Driven Development con subagentes y dos aprobaciones de Fernando: spec en EARS → revisión → ✋ → plan y tareas → ✋ → una tarea cada vez → validación RF por RF |
+| **Skill `flujo-sdd`** | El flujo Spec-Driven Development con subagentes y dos aprobaciones humanas: spec en EARS → revisión → ✋ → plan y tareas → ✋ → una tarea cada vez → validación RF por RF |
 | **Agentes `planner`, `implementer` y `reviewer`** | Los subagentes de ese flujo. El planner solo escribe en `specs/`, el implementer hace una tarea y para, y el reviewer solo lee y da un VEREDICTO |
 | **Skill `montar-guardarrailes`** | Monta el arnés en un proyecto: `AGENTS.md` corto como única fuente de reglas, `CLAUDE.md` que lo importa, `MEMORY.md` versionado, permisos, hook `pre-push`, pruebas de reglas de contenido, registro de fallos con comprobación, frescura del repositorio, evals y CI |
 
@@ -38,6 +62,22 @@ Plantillas, para copiar en cada proyecto:
 3. **Medir** cuando quieras: `/guardrails:auditar` da un informe con cifras, sin fiarse de la sensación. Con `--guardar` deja una línea en `.guardrails/historial.jsonl` y dice si el arnés mejora o empeora. En la CI corre sola con la plantilla `ci_auditoria.yml`.
 4. **Comprobar que protege:** `/guardrails:comprobar` ejecuta las pruebas citadas y `--romper` exige que fallen al reintroducir el fallo.
 5. **Registrar un fallo:** `/guardrails:fallo` escribe la entrada y exige su comprobación.
+6. **Mejorar el arnés:** `/guardrails:mejorar` propone el siguiente cambio y mide si vale.
+
+## Cómo aprende
+
+```text
+señal → propuesta → ✋ aprobación → cambio con su prueba → medida → se conserva o se deshace
+  ▲                                                                          │
+  └──────────────── .guardrails/mejoras.jsonl recuerda el resultado ◄────────┘
+```
+
+- **Las señales salen de datos, no de la opinión del modelo:** controles en aviso o fallo, fallos pendientes, el mismo agente bloqueado tres veces o más, pruebas que nadie ha visto fallar y reglas que solo viven en texto.
+- **No se cambia solo.** El script no edita reglas ni código, y sin `--persona` no empieza nada.
+- **Hacer trampa no cuenta.** Borrar la regla o el fallo del registro hace desaparecer la señal, pero la mejora solo se cierra si sube la cifra que le toca, y nunca si otra empeora.
+- **Tiene memoria.** Lo descartado no se vuelve a proponer, y lo que se intentó sin éxito aparece con su motivo.
+
+Mide el arnés, no la calidad de las respuestas del modelo: para eso hacen falta evals ejecutándose.
 
 ## De un fallo real a una comprobación
 
@@ -47,7 +87,7 @@ La idea central: **un fallo arreglado sin comprobación sigue abierto.** Cada en
 2. `no automatizable — <motivo>`: queda como deuda visible con su porqué.
 3. `pendiente`: se sabe qué falta y aún no se ha escrito.
 
-`/guardrails:auditar` cuenta las cuatro cifras por separado (con comprobación, no automatizable, pendiente y sin campo), para que lo no automatizable no maquille el resultado. Medido en la tienda: de 33 fallos, 25 con comprobación, 6 no automatizables y 2 pendientes.
+`/guardrails:auditar` cuenta las cuatro cifras por separado (con comprobación, no automatizable, pendiente y sin campo), para que lo no automatizable no maquille el resultado. Medido en un proyecto real: de 33 fallos, 25 con comprobación, 6 no automatizables y 2 pendientes.
 
 ## Si el proyecto usa un modelo
 
@@ -57,14 +97,12 @@ Cuatro piezas, todas sin datos personales y sin depender de un proveedor:
 |---|---|
 | `evals/` | Casos en JSON (con los críticos marcados), un ejecutor, la regla de aceptación y los resultados versionados. Un cambio solo se acepta si ningún caso crítico se pone en rojo y la tasa de acierto no baja |
 | `registro_de_llamadas.py` | Una línea por llamada con coste, duración y caché; rechaza cualquier campo que el esquema no admita |
-| `aprobacion_humana.py` | El agente propone, una persona aprueba y solo entonces se ejecuta. Sin esto, el agente no debería tener herramientas que cambien nada |
+| `aprobacion_humana.py` | El agente propone, una persona aprueba la huella de esa acción con esos parámetros y solo entonces se ejecuta, una vez y antes de 15 minutos. Si algo cambia después de aprobar, no se ejecuta. Sin esto, el agente no debería tener herramientas que cambien nada |
 | `test_una_sola_norma.py` | `AGENTS.md` cita la norma de código y no la copia, para que no se quede atrás |
 
 El auditor avisa si hay casos de evals sin ninguna ejecución guardada: sin archivo de resultados, no hay medida.
 
 ## Instalar
-
-El repositorio es privado: el ordenador tiene que poder clonarlo con Git.
 
 ```bash
 claude plugin marketplace add fernando-delrio/agentic-engineering-guardrails
@@ -89,7 +127,7 @@ El hook usa **Node** (`node` en el PATH, versión 22 o posterior).
 Antes de subir, valida y prueba el hook:
 
 ```bash
-python -m unittest discover -s tests   # el auditor (36 pruebas)
+python -m unittest discover -s tests   # todas las pruebas del plugin
 claude plugin validate .
 claude plugin validate skills
 claude plugin validate agents
@@ -101,11 +139,11 @@ printf '%s' '{"tool_input":{"command":"git status"}}' | node hooks/bloquear-git.
 
 ```text
 .claude-plugin/        plugin.json y marketplace.json
-hooks/                 hooks.json y bloquear-git.js
-commands/              arranque.md, cierre.md, auditar.md, comprobar.md, escalera.md, panel.md y fallo.md
+hooks/                 hooks.json, bloquear-git.js, registrar-evento.js y eventos.cjs
+commands/              arranque.md, cierre.md, auditar.md, comprobar.md, escalera.md, mejorar.md, panel.md y fallo.md
 agents/                planner.md, implementer.md y reviewer.md
-scripts/               auditar.py, comprobar.py, escalera.py y panel.py (solo biblioteca estándar; el panel lleva su panel.html)
-tests/                 pruebas del auditor
+scripts/               auditar.py, comprobar.py, escalera.py, mejorar.py y panel.py (solo biblioteca estándar; el panel lleva su panel.html)
+tests/                 pruebas de los scripts y los hooks, y casos_bloquear_git.json
 skills/
 ├── flujo-sdd/             SKILL.md + plantillas/
 └── montar-guardarrailes/  SKILL.md + plantillas/
@@ -144,8 +182,8 @@ Esta forma de trabajar no sale de un solo libro ni de un solo curso: es la suma 
 
 ### Punto de partida
 
-El repositorio nació en septiembre de 2026 a partir de un curso de desarrollo con IA (BIG school) y de las pruebas en `tools_equip`. Casi todas las piezas se han ido reescribiendo contra las fuentes de arriba y contra lo que fallaba de verdad; el curso queda como origen, no como referencia.
+El repositorio nació en septiembre de 2026 a partir de un curso de desarrollo con IA y de su uso en dos proyectos reales: un portal interno y un asistente de voz. Casi todas las piezas se han ido reescribiendo contra las fuentes de arriba y contra lo que fallaba de verdad.
 
-## Historia
+## Licencia
 
-El repositorio se empezó en septiembre de 2026 y se perdió sin llegar a subirse. Se rehízo el 08/10/2026 a partir del plan de `tools_equip` (`doc/mejora-proyecto-contexto-agentes.md`), de sus agentes SDD y de los guardarraíles de `primer-equipo-ai`. **Si aparece la versión original** (quizá en `F:\dev` del ordenador de casa), compararla con esta antes de tirarla: puede tener piezas que aquí faltan.
+[MIT](LICENSE).

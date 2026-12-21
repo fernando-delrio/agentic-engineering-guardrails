@@ -27,7 +27,7 @@ Una línea, con tres textos entre comillas inversas, justo después de `Comproba
 **Rompe:** en `app/limitador.py` cambiar `if intentos >= LIMITE:` por `if intentos >= 10**9:`
 ```
 
-Es el cambio **mínimo** que reintroduce el fallo. Si el texto ya no existe, el comprobador lo marca `obsoleto`: hay que actualizarlo.
+Es el cambio **mínimo** que reintroduce el fallo. Antes de romper nada se ejecuta la prueba tal cual: si ya falla (falta `pytest`, error de importación), sale `no_pasa_sin_romper`, porque ese fallo no demuestra que proteja. Si el texto ya no existe, el comprobador lo marca `obsoleto`: hay que actualizarlo.
 
 ## Qué responder
 

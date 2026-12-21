@@ -1,5 +1,5 @@
 {
-  "description": "Git es de Fernando: bloquea git add, commit y push lanzados por cualquier agente. Además apunta qué agente entra, sale o es bloqueado para el panel.",
+  "description": "Git es de la persona: bloquea git add, commit y push lanzados por cualquier agente. Además apunta qué agente entra, sale o es bloqueado para el panel.",
   "hooks": {
     "PreToolUse": [
       {

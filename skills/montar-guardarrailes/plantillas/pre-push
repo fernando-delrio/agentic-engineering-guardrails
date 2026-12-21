@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Guardián de main: bloquea el push si lo que se sube no pasa las comprobaciones.
 #
-# Por qué existe (tools_equip, 2026-09-23): se subió a main un commit con solo parte del
+# Por qué existe (proyecto real, 2026-09-23): se subió a main un commit con solo parte del
 # cambio; el resto se quedó sin commitear en un ordenador. Allí todo compilaba (compila lo que
 # hay en disco), pero el otro ordenador recibió un main roto. Por eso el orden importa:
 #   1. sin cambios pendientes → lo que hay en disco es lo que se sube;

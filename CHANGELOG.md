@@ -1,5 +1,18 @@
 # Cambios
 
+## 0.7.0 — 21/12/2026 (en desarrollo)
+
+El arnés empieza a aprender de lo que falla, con una persona decidiendo y una medida que respalda cada cambio.
+
+- **`/guardrails:mejorar`** y `scripts/mejorar.py`. Junta cinco señales (controles, fallos pendientes, bloqueos repetidos, pruebas sin demostrar y reglas en prosa) y las ordena por urgencia. `--empezar` exige el nombre de quien aprueba y guarda la medida de partida; `--cerrar` solo conserva el cambio si la señal ha desaparecido, sube la cifra que corresponde y nada empeora. Cuando hay una prueba, la ejecuta. Lo decidido queda en `.guardrails/mejoras.jsonl`.
+- **Corregido, `bloquear-git` se podía esquivar** con una ruta o un valor entre comillas con espacios (`git -C "ruta con espacios" push`), `git.exe`, `--work-tree` con su valor aparte, `git stage`, mayúsculas, la orden entre comillas o una línea partida. Cada forma es ahora un caso de `tests/casos_bloquear_git.json`.
+- **Corregido, `comprobar --romper` daba por buena una prueba que ni siquiera arrancaba:** sin `pytest` instalado respondía «detecta». Ahora ejecuta antes la prueba sin romper nada y, si ya falla, responde `no_pasa_sin_romper`.
+- **Corregido, `comprobar --romper` cambiaba los saltos de línea** del archivo al restaurarlo en Windows. Ahora lo restaura byte a byte, y las pruebas se ejecutan sin escribir `.pyc`, que podían hacer correr el código anterior.
+- **Aprobación con huella:** `aprobacion_humana.py` liga cada aprobación a la acción y sus parámetros, con caducidad de 15 minutos. **Cambio incompatible:** `aprobar` recibe ahora la huella que vio la persona. Las copias ya hechas en otros proyectos no cambian.
+- **CI** en Linux y Windows, licencia MIT y README con portada. Los textos del plugin hablan de «la persona» y no de su autor.
+- La rama experimental `feat/agentic-harness-2027` no se fusiona: su escritor de eventos no separaba las líneas y su política no reconocía `git -C . push`. Se aprovecha la idea de su CI.
+- Probado: 90 pruebas del plugin y 14 de las plantillas, en Windows. En Linux las ejecuta la CI por primera vez al subirlo.
+
 ## 0.6.0 — 21/12/2026 (en desarrollo)
 
 Primera versión de la idea 8 del estudio de futuro: una regla en `AGENTS.md` que solo vive en texto depende de que alguien la lea; una con prueba, linter, hook o CI se cumple sola.

@@ -1,7 +1,7 @@
 # SPEC-NNN — Nombre de la funcionalidad
 
 - **Estado:** borrador · aprobada (DD/MM/AAAA) · implementada (DD/MM/AAAA) · descartada
-- **Pedida por:** Fernando, DD/MM/AAAA
+- **Pedida por:** <nombre>, DD/MM/AAAA
 - **Fase del plan:** …
 
 ## Por qué

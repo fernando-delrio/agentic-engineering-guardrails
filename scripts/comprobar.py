@@ -18,6 +18,7 @@ ejecutan las demás. Sale con 1 si algo falla. Solo biblioteca estándar.
 
 import argparse
 import json
+import os
 import re
 import shlex
 import subprocess
@@ -35,6 +36,8 @@ CAMPO_ROMPE = re.compile(r"\*\*Rompe:\*\*\s*(.+)")
 LINEA_DE_FALLO = re.compile(r"^FAILED\s+(\S+)", re.MULTILINE)
 TEXTOS_DE_ROMPE = 3
 SEGUNDOS_POR_EJECUCION = 900
+# Un .pyc escrito en el mismo segundo que se rompe el archivo haría ejecutar el código de antes.
+SIN_CACHE_DE_PYTHON = {"PYTHONDONTWRITEBYTECODE": "1"}
 
 
 def _extension(referencia):
@@ -95,7 +98,10 @@ def _resolver_ejecutable(raiz, comando):
 def ejecutar_pruebas(raiz, orden, referencias, carpeta=""):
     relativas = [r.removeprefix(carpeta + "/") if carpeta else r for r in referencias]
     comando = _resolver_ejecutable(raiz, shlex.split(orden.format(refs=" ".join(relativas))))
-    proceso = subprocess.run(comando, cwd=raiz / carpeta, capture_output=True, text=True, timeout=SEGUNDOS_POR_EJECUCION)
+    entorno = {**os.environ, **SIN_CACHE_DE_PYTHON}
+    proceso = subprocess.run(
+        comando, cwd=raiz / carpeta, env=entorno, capture_output=True, text=True, timeout=SEGUNDOS_POR_EJECUCION
+    )
     return proceso.returncode, proceso.stdout + proceso.stderr
 
 
@@ -137,16 +143,27 @@ def _resumir_ejecucion(ejecutadas, sin_ejecutar, falladas):
 def romper_y_probar(raiz, comprobacion, ordenes):
     rompe = comprobacion["rompe"]
     archivo = raiz / rompe["archivo"]
-    original = archivo.read_text(encoding="utf-8")
-    if rompe["original"] not in original:
+    # En bytes: con write_text, Windows cambiaría los saltos de línea al restaurar.
+    original = archivo.read_bytes()
+    buscado = rompe["original"].encode()
+    if buscado not in original:
         return "obsoleto"
-    extension = _extension(comprobacion["referencias"][0])
-    archivo.write_text(original.replace(rompe["original"], rompe["roto"], 1), encoding="utf-8")
+    # Si ya falla sin romper nada (falta pytest, error de importación), su fallo no demuestra nada.
+    if _codigo_de_la_prueba(raiz, comprobacion, ordenes):
+        return "no_pasa_sin_romper"
+    archivo.write_bytes(original.replace(buscado, rompe["roto"].encode(), 1))
     try:
-        codigo, _ = ejecutar_pruebas(raiz, ordenes[extension], comprobacion["referencias"], leer_carpetas(raiz).get(extension, ""))
+        codigo = _codigo_de_la_prueba(raiz, comprobacion, ordenes)
     finally:
-        archivo.write_text(original, encoding="utf-8")
+        archivo.write_bytes(original)
     return "detecta" if codigo else "no_detecta"
+
+
+def _codigo_de_la_prueba(raiz, comprobacion, ordenes):
+    extension = _extension(comprobacion["referencias"][0])
+    carpeta = leer_carpetas(raiz).get(extension, "")
+    codigo, _ = ejecutar_pruebas(raiz, ordenes[extension], comprobacion["referencias"], carpeta)
+    return codigo
 
 
 def controlar_rotura(raiz):

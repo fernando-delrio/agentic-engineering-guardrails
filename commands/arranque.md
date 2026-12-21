@@ -6,7 +6,7 @@ allowed-tools: Read, Grep, Glob, Bash(git status:*), Bash(git branch:*), Bash(gi
 
 # /arranque — ponerse al día al llegar
 
-Fernando acaba de sentarse en un ordenador (casa u oficina) y quiere saber dónde está y qué toca. **Solo lees: no editas nada ni ejecutas nada que cambie el repositorio.**
+La persona acaba de sentarse en un ordenador (casa u oficina) y quiere saber dónde está y qué toca. **Solo lees: no editas nada ni ejecutas nada que cambie el repositorio.**
 
 ## Qué hacer
 

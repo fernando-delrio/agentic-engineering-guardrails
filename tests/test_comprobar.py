@@ -120,6 +120,17 @@ class PruebasDeRotura(unittest.TestCase):
         comprobar.controlar_rotura(self.raiz)
         self.assertEqual((self.raiz / "app.py").read_text(encoding="utf-8"), APP)
 
+    def test_restaurar_no_cambia_los_saltos_de_linea(self):
+        _proyecto(self.raiz, _entrada("`tests/test_uno.py::test_uno`", self.ROMPE))
+        for contenido in (APP.encode(), APP.replace("\n", "\r\n").encode()):
+            (self.raiz / "app.py").write_bytes(contenido)
+            comprobar.controlar_rotura(self.raiz)
+            self.assertEqual((self.raiz / "app.py").read_bytes(), contenido)
+
+    def test_una_prueba_que_ya_fallaba_no_demuestra_nada(self):
+        _proyecto(self.raiz, _entrada("`tests/test_uno.py::test_uno`", self.ROMPE), "raise SystemExit(1)\n")
+        self.assertIn("no_pasa_sin_romper", comprobar.controlar_rotura(self.raiz).detalle)
+
     def test_si_la_prueba_pasa_aunque_se_rompa_el_arreglo_no_protege_nada(self):
         _proyecto(self.raiz, _entrada("`tests/test_uno.py::test_uno`", self.ROMPE), EJECUTOR_QUE_SIEMPRE_PASA)
         control = comprobar.controlar_rotura(self.raiz)

@@ -28,4 +28,4 @@ Un fallo arreglado sin comprobación sigue abierto. Qué falló: $ARGUMENTS
 - La entrada escrita, tal como queda.
 - Qué prueba o regla la cubre y si la has visto fallar sin el arreglo, o `pendiente` con lo que falta.
 - La cifra del auditor antes y después.
-- No ejecutes ningún comando de Git: da a Fernando los de commit para que los lance él.
+- No ejecutes ningún comando de Git: da a la persona los de commit para que los lance en su terminal.

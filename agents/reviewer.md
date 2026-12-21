@@ -34,7 +34,7 @@ Revísala como un QA muy profesional y enumera:
    - que hay camino feliz y de error;
    - que la migración es reversible si la hay;
    - que el diff de cada tarea es razonable (unas 100 líneas).
-5. Para la calidad del código, la norma o el diseño visual, recomienda los revisores especializados que haya (por ejemplo `craft-reviewer` o `conventions-reviewer` de `fernando-stack`), sin duplicarlos.
+5. Para la calidad del código, la norma o el diseño visual, recomienda los revisores especializados que haya (por ejemplo `craft-reviewer` o `conventions-reviewer` de `readfirst`), sin duplicarlos.
 
 ## Formato
 
