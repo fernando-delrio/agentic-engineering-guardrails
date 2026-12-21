@@ -1,12 +1,20 @@
-// Apunta qué agente entra, sale o es bloqueado, para el panel de /guardrails:panel.
-// Solo se guardan metadatos (quién, qué herramienta, cuándo): nunca el comando ni lo que devuelve,
+// Apunta lo que hacen los agentes en .guardrails/eventos.jsonl según el contrato de evento.schema.json.
+// Solo metadatos (quién, qué herramienta, cuándo): nunca el comando ni lo que devuelve,
 // porque puede llevar credenciales o datos de clientes.
 const fs = require('node:fs')
 const path = require('node:path')
+const CONTRATO = require('./evento.schema.json')
 
+const VERSION_DEL_CONTRATO = 1
 const CARPETA_DE_ESTADO = '.guardrails'
 const ARCHIVO_DE_EVENTOS = 'eventos.jsonl'
 const AGENTE_PRINCIPAL = 'principal'
+const LARGO_DE_LA_SESION = 8
+
+const TIENE_EL_TIPO = {
+  string: (valor) => typeof valor === 'string',
+  integer: (valor) => Number.isInteger(valor),
+}
 
 const intentarSinEsperar = (funcion) => {
   try {
@@ -16,24 +24,47 @@ const intentarSinEsperar = (funcion) => {
   }
 }
 
+const leerEntrada = async () => {
+  const texto = Buffer.concat(await Array.fromAsync(process.stdin)).toString('utf8')
+  return intentarSinEsperar(() => JSON.parse(texto)).valor
+}
+
 const carpetaDelProyecto = (entrada) => process.env.CLAUDE_PROJECT_DIR || entrada?.cwd || process.cwd()
 
-const construirEvento = (entrada, extra = {}) => ({
+const carpetaDeEstado = (entrada) => path.join(carpetaDelProyecto(entrada), CARPETA_DE_ESTADO)
+
+const cumpleElCampo = (campo, valor) => {
+  if (!campo || !TIENE_EL_TIPO[campo.type](valor)) return false
+  if (campo.enum && !campo.enum.includes(valor)) return false
+  return !campo.maxLength || valor.length <= campo.maxLength
+}
+
+const cumpleElContrato = (evento) => {
+  const { comun, [evento.tipo]: propio } = CONTRATO.$defs
+  if (!propio || evento.tipo === 'comun') return false
+  const campos = { ...propio.properties, ...comun.properties }
+  const obligatorios = [...comun.required, ...propio.required]
+  const estanTodos = obligatorios.every((nombre) => nombre in evento)
+  return estanTodos && Object.entries(evento).every(([nombre, valor]) => cumpleElCampo(campos[nombre], valor))
+}
+
+const construirEvento = (entrada, tipo, datos) => ({
+  v: VERSION_DEL_CONTRATO,
   ts: Date.now(),
-  evento: entrada?.hook_event_name ?? '',
-  sesion: String(entrada?.session_id ?? '').slice(0, 8),
+  tipo,
+  sesion: String(entrada?.session_id ?? '').slice(0, LARGO_DE_LA_SESION),
   agente: entrada?.agent_type || AGENTE_PRINCIPAL,
   agente_id: entrada?.agent_id ?? '',
-  herramienta: entrada?.tool_name ?? '',
-  ...extra,
+  ...datos,
 })
 
-const anotarEvento = (entrada, extra = {}) =>
+// Un apunte no puede parar al agente: si algo falla, no se escribe y se sigue.
+const anotarEvento = (entrada, tipo, datos = {}) =>
   intentarSinEsperar(() => {
-    const carpeta = path.join(carpetaDelProyecto(entrada), CARPETA_DE_ESTADO)
-    fs.mkdirSync(carpeta, { recursive: true })
-    const linea = JSON.stringify(construirEvento(entrada, extra)) + '\n'
-    fs.appendFileSync(path.join(carpeta, ARCHIVO_DE_EVENTOS), linea, 'utf8')
+    const evento = construirEvento(entrada, tipo, datos)
+    if (!cumpleElContrato(evento)) return
+    fs.mkdirSync(carpetaDeEstado(entrada), { recursive: true })
+    fs.appendFileSync(path.join(carpetaDeEstado(entrada), ARCHIVO_DE_EVENTOS), JSON.stringify(evento) + '\n', 'utf8')
   })
 
-module.exports = { anotarEvento, intentarSinEsperar }
+module.exports = { anotarEvento, carpetaDeEstado, carpetaDelProyecto, intentarSinEsperar, leerEntrada }

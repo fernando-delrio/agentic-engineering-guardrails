@@ -22,13 +22,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import auditar  # noqa: E402
 import comprobar  # noqa: E402
 import escalera  # noqa: E402
-import panel  # noqa: E402
+import eventos as registro_de_eventos  # noqa: E402
+import incidentes  # noqa: E402
 
 REGISTRO = Path(".guardrails") / "mejoras.jsonl"
-CONTROL, PENDIENTE, BLOQUEO, DEMOSTRAR, REGLA = "control", "pendiente", "bloqueo", "demostrar", "regla"
-ORIGENES_POR_URGENCIA = (CONTROL, PENDIENTE, BLOQUEO, DEMOSTRAR, REGLA)
+CONTROL, INCIDENTE, PENDIENTE = "control", "incidente", "pendiente"
+BLOQUEO, DEMOSTRAR, REGLA = "bloqueo", "demostrar", "regla"
+ORIGENES_POR_URGENCIA = (CONTROL, INCIDENTE, PENDIENTE, BLOQUEO, DEMOSTRAR, REGLA)
 PROPUESTAS = {
     CONTROL: "Corrige lo que señala el auditor.",
+    INCIDENTE: "Arregla el arnés hasta verlo en verde y pide a una persona que lo acepte.",
     PENDIENTE: "Escribe la prueba que falta, mírala fallar sin el arreglo y cítala en `Comprobación:`.",
     BLOQUEO: "El agente choca una y otra vez con el hook: aclara la instrucción que lo lleva a intentarlo.",
     DEMOSTRAR: "Añade `Rompe:` para demostrar que la prueba detecta el fallo si vuelve.",
@@ -36,7 +39,7 @@ PROPUESTAS = {
 }
 # Sin esto bastaría con borrar la regla o escribir «no automatizable» para dar la mejora por hecha.
 METRICA_QUE_TIENE_QUE_SUBIR = {PENDIENTE: "con_comprobacion", DEMOSTRAR: "demostradas", REGLA: "mecanicas"}
-METRICAS_QUE_NO_PUEDEN_BAJAR = ("fallos", "con_comprobacion", "demostradas", "mecanicas")
+METRICAS_QUE_NO_PUEDEN_BAJAR = ("incidentes", "fallos", "con_comprobacion", "demostradas", "mecanicas")
 GRAVEDAD = {auditar.NO_APLICA: 0, auditar.OK: 0, auditar.AVISO: 1, auditar.FALLO: 2}
 # Registrar un fallo nuevo pone este control en aviso, y eso no es empeorar: lo vigilan las métricas.
 CONTROL_DEL_REGISTRO = "Fallos con comprobación"
@@ -108,6 +111,18 @@ def _de_controles(raiz):
     return [crear_mejora(CONTROL, c.nombre, c.detalle) for c in auditar.auditar(raiz) if _es_control_mejorable(c)]
 
 
+def _describir_incidente(incidente, fallo):
+    if fallo:
+        return f"{incidente['estado']}, en rojo: {fallo}"
+    return "en verde, falta que una persona lo acepte"
+
+
+def _de_incidentes(raiz):
+    resultados = [(i, incidentes.que_falla(raiz, i)) for i in incidentes.leer_incidentes(raiz)]
+    abiertos = [(i, fallo) for i, fallo in resultados if fallo or i["estado"] == incidentes.PROPUESTO]
+    return [crear_mejora(INCIDENTE, i["id"], _describir_incidente(i, fallo)) for i, fallo in abiertos]
+
+
 def _de_pendientes(raiz):
     pendientes = [entrada for entrada in _entradas(raiz) if auditar._clasificar(entrada, raiz) == "pendiente"]
     return [crear_mejora(PENDIENTE, _titulo(entrada)) for entrada in pendientes]
@@ -125,11 +140,11 @@ def _de_reglas(raiz):
 
 
 def _bloqueos(eventos):
-    return Counter(f"{e.get('agente')}: git {e.get('orden')}" for e in eventos if e["evento"] == "Bloqueado")
+    return Counter(f"{e['agente']}: {e['regla']}" for e in eventos if e["tipo"] == "tool.blocked")
 
 
 def _de_bloqueos(raiz, registro):
-    eventos, decisiones = panel.leer_eventos(raiz), ultimas_decisiones(registro)
+    eventos, decisiones = registro_de_eventos.leer_eventos(raiz), ultimas_decisiones(registro)
     mejoras = []
     for clave in _bloqueos(eventos):
         mejora = crear_mejora(BLOQUEO, clave)
@@ -143,6 +158,7 @@ def _de_bloqueos(raiz, registro):
 def detectar(raiz, registro):
     encontradas = [
         *_de_controles(raiz),
+        *_de_incidentes(raiz),
         *_de_pendientes(raiz),
         *_de_bloqueos(raiz, registro),
         *_de_comprobaciones_sin_demostrar(raiz),
@@ -159,6 +175,7 @@ def medir(raiz):
     citadas = comprobar.comprobaciones_citadas(raiz)
     return {
         "controles": {c.nombre: GRAVEDAD[c.estado] for c in auditar.auditar(raiz) if c.nombre != CONTROL_DEL_REGISTRO},
+        "incidentes": len(incidentes.leer_incidentes(raiz)),
         "fallos": len(entradas),
         "con_comprobacion": len(citadas),
         "demostradas": sum(bool(c["rompe"]) and "invalido" not in c["rompe"] for c in citadas),
@@ -175,11 +192,11 @@ def comparar(antes, ahora):
 
 
 def _falta_en_bloqueo(raiz, abierta):
-    posteriores = [evento for evento in panel.leer_eventos(raiz) if evento["ts"] > abierta["ts"]]
+    posteriores = [evento for evento in registro_de_eventos.leer_eventos(raiz) if evento["ts"] > abierta["ts"]]
     veces = _bloqueos(posteriores)[abierta["clave"]]
     if veces:
         return f"ha vuelto a pasar {veces} vez/veces desde que se empezó"
-    sesiones = len({evento.get("sesion") for evento in posteriores})
+    sesiones = len({evento["sesion"] for evento in posteriores})
     if sesiones < MIN_SESIONES_PARA_MEDIR:
         return f"solo hay {sesiones} de {MIN_SESIONES_PARA_MEDIR} sesiones para medirlo"
     return ""

@@ -56,7 +56,7 @@
   .fila { display: grid; grid-template-columns: 70px 28px 1fr; gap: 8px; padding: 7px 14px; border-bottom: 1px solid var(--linea); font-size: 14px; }
   .fila:last-child { border-bottom: 0; }
   .fila time { color: var(--suave); font-variant-numeric: tabular-nums; }
-  .fila.Bloqueado { background: color-mix(in srgb, var(--bloqueo) 10%, transparent); }
+  .fila.bloqueo { background: color-mix(in srgb, var(--bloqueo) 10%, transparent); }
   .opcion { font-size: 13px; color: var(--suave); display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
   footer { margin-top: 28px; color: var(--suave); font-size: 12px; }
 </style>
@@ -91,7 +91,20 @@ const ESTADOS = {
   dentro: "dentro", activo: "trabajando", esperando: "esperando tu respuesta",
   salio: "salió", sin_salida: "sin señal de salida",
 };
-const ICONOS = { SubagentStart: "→", SubagentStop: "←", Bloqueado: "⛔", PreToolUse: "·", SessionEnd: "■" };
+const DESCRIPCIONES = {
+  "session.start": () => ["▶", "Empieza la sesión"],
+  "session.checkpoint": () => ["◆", "Se compacta el contexto"],
+  "session.end": () => ["■", "Termina la sesión"],
+  "agent.start": (e, quien) => ["→", `Entra ${quien}`],
+  "agent.end": (e, quien) => ["←", `Sale ${quien}`],
+  "tool.invoked": (e, quien) => ["·", `${quien} usa ${e.herramienta}`],
+  "tool.blocked": (e, quien) => ["⛔", `Bloqueado ${e.regla} a ${quien}`],
+  "approval.requested": (e, quien) => ["✋", `${quien} pide aprobación para ${e.regla} (${e.huella})`],
+  "approval.granted": (e) => ["✔", `Aprobado ${e.regla} (${e.huella})`],
+  "approval.denied": (e) => ["✖", `Rechazado ${e.regla} (${e.huella})`],
+  "approval.used": (e, quien) => ["✔", `${quien} usa la aprobación de ${e.regla} (${e.huella})`],
+  "check.executed": (e) => ["☑", `Comprobación del fallo ${e.fallo_id} (${e.nivel}): ${e.resultado}`],
+};
 
 const el = (etiqueta, clase, texto) => {
   const nodo = document.createElement(etiqueta);
@@ -111,7 +124,7 @@ function pintarContadores(totales) {
   const datos = [
     ["Subagentes dentro", totales.dentro, ""], ["Entradas", totales.entradas, ""],
     ["Salidas", totales.salidas, ""], ["Bloqueos", totales.bloqueos, totales.bloqueos ? "alerta" : ""],
-    ["Llamadas a herramientas", totales.herramientas, ""],
+    ["Aprobaciones", totales.aprobaciones, ""], ["Llamadas a herramientas", totales.herramientas, ""],
   ];
   reemplazar("contadores", datos.map(([etiqueta, valor, clase]) => {
     const caja = el("div", `contador ${clase}`);
@@ -155,22 +168,14 @@ function pintarLineas(estado) {
   reemplazar("lineas", [...carriles, escala]);
 }
 
-function textoDelEvento(evento) {
-  const quien = evento.agente === PRINCIPAL ? "Claude (principal)" : evento.agente;
-  if (evento.evento === "SubagentStart") return `Entra ${quien}`;
-  if (evento.evento === "SubagentStop") return `Sale ${quien}`;
-  if (evento.evento === "Bloqueado") return `Bloqueado git ${evento.orden || ""} a ${quien}`;
-  if (evento.evento === "SessionEnd") return "Termina la sesión";
-  return `${quien} usa ${evento.herramienta || "una herramienta"}`;
-}
-
 function pintarRegistro(estado) {
   const verHerramientas = document.getElementById("ver-herramientas").checked;
-  const filas = estado.ultimos.filter((e) => verHerramientas || e.evento !== "PreToolUse").reverse();
+  const filas = estado.ultimos.filter((e) => verHerramientas || e.tipo !== "tool.invoked").reverse();
   if (!filas.length) return reemplazar("registro", [el("div", "vacio", "Sin eventos todavía. Lanza un agente y aparecerá aquí.")]);
   reemplazar("registro", filas.map((evento) => {
-    const fila = el("div", `fila ${evento.evento}`);
-    fila.append(el("time", "", hora(evento.ts)), el("span", "", ICONOS[evento.evento] || "·"), el("span", "", textoDelEvento(evento)));
+    const [icono, texto] = DESCRIPCIONES[evento.tipo](evento, nombreDe(evento));
+    const fila = el("div", evento.tipo === "tool.blocked" ? "fila bloqueo" : "fila");
+    fila.append(el("time", "", hora(evento.ts)), el("span", "", icono), el("span", "", texto));
     return fila;
   }));
 }

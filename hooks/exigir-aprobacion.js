@@ -1,0 +1,73 @@
+// Hook PreToolUse: las acciones sensibles del proyecto necesitan una aprobación ligada a esa acción exacta.
+// Se activa con la clave acciones_sensibles de .guardrails/config.json; sin ella no hace nada.
+// La huella cubre sesión, herramienta, parámetros, carpeta y rama: si algo cambia o pasan 15 minutos, se bloquea.
+const fs = require('node:fs')
+const path = require('node:path')
+const { anotarEvento, carpetaDeEstado, intentarSinEsperar, leerEntrada } = require('./eventos.cjs')
+const { gastar, pedir, visible } = require('./aprobaciones.cjs')
+
+const TERMINALES = 'Bash|PowerShell'
+const REGLA_DE_LA_CONFIGURACION = {
+  nombre: 'configuracion-del-arnes',
+  herramienta: '.*',
+  patron: '\\.guardrails[\\\\/]+config\\.json',
+}
+// El agente no puede escribir sus aprobaciones ni mandarse a sí mismo el mensaje que las concede:
+// una tarea programada o un mensaje de otro agente también disparan UserPromptSubmit.
+const SE_APRUEBA_SOLO = /aprobaciones[\\/]|\.aprobada\.json|\baprobar\s+[0-9a-f]{8}\b/i
+
+const leerReglas = (entrada) => {
+  const ruta = path.join(carpetaDeEstado(entrada), 'config.json')
+  if (!fs.existsSync(ruta)) return []
+  const propias = JSON.parse(fs.readFileSync(ruta, 'utf8')).acciones_sensibles ?? []
+  if (!propias.length) return []
+  return [...propias, REGLA_DE_LA_CONFIGURACION].map(({ nombre, patron, herramienta = TERMINALES }) => ({
+    nombre,
+    patron: new RegExp(patron, 'i'),
+    herramienta: new RegExp(`^(${herramienta})$`),
+  }))
+}
+
+// De un archivo cuenta dónde se escribe, no lo que dice: un documento puede citar estas órdenes.
+const textoRevisable = ({ tool_input: datos = {} }) =>
+  datos.command ?? datos.file_path ?? datos.notebook_path ?? JSON.stringify(datos)
+
+const denegar = (motivo, aviso) =>
+  process.stdout.write(
+    JSON.stringify({
+      systemMessage: aviso,
+      hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: motivo },
+    }),
+  )
+
+const bloquearSinRemedio = (entrada, regla, motivo) => {
+  anotarEvento(entrada, 'tool.blocked', { herramienta: entrada.tool_name, regla })
+  denegar(motivo, `guardrails: ${motivo}`)
+}
+
+const pedirAprobacion = (entrada, regla) => {
+  const { huella, accion } = pedir(entrada, regla.nombre)
+  const corta = visible(huella)
+  anotarEvento(entrada, 'approval.requested', { huella: corta, regla: regla.nombre })
+  denegar(
+    `«${regla.nombre}» necesita la aprobación de una persona. No busques otra forma de hacerlo. Explica qué hace y por qué, pide que escriba en el chat «aprobar ${corta}» y espera su respuesta. Después repite exactamente la misma llamada.`,
+    `guardrails: acción «${regla.nombre}» pendiente de tu aprobación\n${accion}\nPara permitirla una sola vez, en los próximos 15 minutos, escribe: aprobar ${corta}\nPara negarla: rechazar ${corta}`,
+  )
+}
+
+const revisar = async () => {
+  const entrada = await leerEntrada()
+  if (!entrada?.tool_name) return
+  const { valor: reglas, error } = intentarSinEsperar(() => leerReglas(entrada))
+  if (error) return bloquearSinRemedio(entrada, 'configuracion-ilegible', '.guardrails/config.json no se puede leer: lo tiene que arreglar una persona.')
+  if (!reglas.length) return
+  const texto = textoRevisable(entrada)
+  if (SE_APRUEBA_SOLO.test(texto)) return bloquearSinRemedio(entrada, 'autoaprobacion', 'Un agente no puede aprobar sus propias acciones.')
+  const regla = reglas.find(({ herramienta, patron }) => herramienta.test(entrada.tool_name) && patron.test(texto))
+  if (!regla) return
+  const { huella, haySaldo } = gastar(entrada)
+  if (!haySaldo) return pedirAprobacion(entrada, regla)
+  anotarEvento(entrada, 'approval.used', { huella: visible(huella), regla: regla.nombre })
+}
+
+revisar()

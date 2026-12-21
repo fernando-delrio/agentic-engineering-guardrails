@@ -27,6 +27,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import auditar  # noqa: E402
+import eventos  # noqa: E402
 
 CONFIGURACION = Path(".guardrails") / "config.json"
 ORDENES_POR_DEFECTO = {"py": "python -m pytest {refs} -q -rf -p no:cacheprovider"}
@@ -35,6 +36,7 @@ PRUEBA_DE_TYPESCRIPT = re.compile(r"\.(test|spec)\.tsx?$")
 CAMPO_ROMPE = re.compile(r"\*\*Rompe:\*\*\s*(.+)")
 LINEA_DE_FALLO = re.compile(r"^FAILED\s+(\S+)", re.MULTILINE)
 TEXTOS_DE_ROMPE = 3
+RESULTADO = {True: "pasa", False: "falla"}
 SEGUNDOS_POR_EJECUCION = 900
 # Un .pyc escrito en el mismo segundo que se rompe el archivo haría ejecutar el código de antes.
 SIN_CACHE_DE_PYTHON = {"PYTHONDONTWRITEBYTECODE": "1"}
@@ -117,6 +119,18 @@ def _agrupar_por_extension(referencias):
     return grupos
 
 
+def _anotar_resultado(raiz, titulo, datos):
+    eventos.anotar_evento(raiz, "check.executed", {"fallo_id": eventos.identificar_fallo(titulo), **datos})
+
+
+def _anotar_ejecuciones(raiz, ordenes, falladas):
+    for comprobacion in comprobaciones_citadas(raiz):
+        referencias = [r for r in comprobacion["referencias"] if _extension(r) in ordenes]
+        if referencias:
+            han_pasado = not set(referencias) & set(falladas)
+            _anotar_resultado(raiz, comprobacion["titulo"], {"nivel": "ejecutar", "resultado": RESULTADO[han_pasado]})
+
+
 def controlar_ejecucion(raiz):
     citadas = [r for c in comprobaciones_citadas(raiz) for r in c["referencias"]]
     if not citadas:
@@ -130,6 +144,7 @@ def controlar_ejecucion(raiz):
         codigo, salida = ejecutar_pruebas(raiz, ordenes[extension], referencias, carpetas.get(extension, ""))
         ejecutadas += len(referencias)
         falladas += fallidas(salida, referencias) or (referencias if codigo else [])
+    _anotar_ejecuciones(raiz, ordenes, falladas)
     return _resumir_ejecucion(ejecutadas, sin_ejecutar, falladas)
 
 
@@ -172,6 +187,8 @@ def controlar_rotura(raiz):
         return auditar.Control("Comprobaciones que detectan el fallo", auditar.AVISO, "ninguna entrada tiene campo Rompe; no se sabe si las pruebas detectarían el fallo")
     ordenes = leer_ordenes(raiz)
     resultados = {c["titulo"]: _probar_rotura(raiz, c, ordenes) for c in con_rompe}
+    for titulo, resultado in resultados.items():
+        _anotar_resultado(raiz, titulo, {"nivel": "romper", "resultado": RESULTADO[resultado == "detecta"]})
     malos = {titulo: r for titulo, r in resultados.items() if r != "detecta"}
     if malos:
         return auditar.Control("Comprobaciones que detectan el fallo", auditar.FALLO, "; ".join(f"{t}: {r}" for t, r in malos.items()))

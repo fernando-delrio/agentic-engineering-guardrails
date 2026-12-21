@@ -13,7 +13,7 @@ argument-hint: "[ruta del repositorio] [--romper]"
    ```bash
    python "${CLAUDE_PLUGIN_ROOT}/scripts/comprobar.py" $ARGUMENTS
    ```
-   Si `CLAUDE_PLUGIN_ROOT` no está definida, usa `scripts/comprobar.py` dentro de la carpeta del plugin o la copia de `.guardrails/`.
+   Si `CLAUDE_PLUGIN_ROOT` no está definida, usa `scripts/comprobar.py` dentro de la carpeta del plugin. Para copiarlo a un proyecto hacen falta `scripts/comprobar.py`, `scripts/auditar.py`, `scripts/eventos.py` y `hooks/evento.schema.json`, en esas mismas carpetas.
 2. **Nivel 1 (siempre):** cada prueba citada en `Comprobación:` se ejecuta con la orden de `.guardrails/config.json` (clave `ejecutar`, por extensión). Tiene que pasar.
 3. **Nivel 2 (`--romper`):** para las entradas con campo `Rompe:`, el comprobador cambia el texto indicado, ejecuta la prueba y **la prueba tiene que fallar**. Restaura el archivo siempre. Úsalo con el árbol de trabajo guardado: no lo lances mientras editas ese archivo.
 4. No corrijas nada por tu cuenta. Explica el informe.

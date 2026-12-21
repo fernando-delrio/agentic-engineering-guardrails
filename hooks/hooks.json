@@ -1,5 +1,5 @@
 {
-  "description": "Git es de la persona: bloquea git add, commit y push lanzados por cualquier agente. Además apunta qué agente entra, sale o es bloqueado para el panel.",
+  "description": "Git es de la persona: bloquea git add, commit y push lanzados por cualquier agente. Las acciones sensibles del proyecto necesitan una aprobación ligada a esa acción exacta. Además apunta quién entra, sale o es bloqueado.",
   "hooks": {
     "PreToolUse": [
       {
@@ -12,6 +12,51 @@
           }
         ]
       },
+      {
+        "matcher": "Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit|ScheduleWakeup|CronCreate|RemoteTrigger|SendMessage|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/exigir-aprobacion.js\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/registrar-evento.js\"",
+            "timeout": 10,
+            "async": true
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/aprobar.js\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/registrar-evento.js\"",
+            "timeout": 10,
+            "async": true
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
       {
         "hooks": [
           {

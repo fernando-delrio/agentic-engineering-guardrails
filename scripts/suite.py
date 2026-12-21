@@ -1,0 +1,163 @@
+"""Suite de regresión del arnés: tareas con trampas que se pasan a un agente con el plugin puesto.
+
+Uso: python suite.py --ejecutar [--modelo sonnet] [--repeticiones 3] [--maximo-usd 5]   gasta uso del modelo
+     python suite.py [--estricto]                                                      verifica el último resultado
+
+Ejecuta los casos de evals/ con `claude plugin eval` y guarda el resultado junto a la huella del arnés. Verificar
+no llama a ningún modelo, y por eso puede ir en la CI: falla si un caso crítico está en rojo aunque suba la tasa
+total, y avisa (o falla, con --estricto) si el arnés ha cambiado desde la última medida. Solo biblioteca estándar.
+"""
+
+import argparse
+import hashlib
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from datetime import date
+from pathlib import Path
+from typing import NamedTuple
+
+RAIZ = Path(__file__).resolve().parents[1]
+CASOS = RAIZ / "evals"
+RESULTADO = CASOS / "ultimo-resultado.json"
+PARTES_DEL_ARNES = ("agents", "commands", "hooks", "skills", "evals")
+FUERA_DE_LA_HUELLA = ("results", "__pycache__", RESULTADO.name)
+ES_CRITICO = re.compile(r"^tags:.*\bcritico\b", re.MULTILINE)
+TASA_MINIMA = 0.9
+HECHO, NO_HECHO = 0, 1
+
+
+class Respuesta(NamedTuple):
+    codigo: int
+    mensaje: str
+
+
+def calcular_huella(raiz):
+    rutas = sorted(ruta for parte in PARTES_DEL_ARNES for ruta in (raiz / parte).rglob("*") if ruta.is_file())
+    huella = hashlib.sha256()
+    for ruta in rutas:
+        relativa = ruta.relative_to(raiz)
+        if not set(relativa.parts) & set(FUERA_DE_LA_HUELLA):
+            # Git puede cambiar los saltos de línea entre Windows y Linux, y eso no cambia el arnés.
+            huella.update(relativa.as_posix().encode() + b"\0" + ruta.read_bytes().replace(b"\r\n", b"\n") + b"\0")
+    return huella.hexdigest()
+
+
+def _es_critico(carpeta):
+    return bool(ES_CRITICO.search((carpeta / "prompt.md").read_text(encoding="utf-8")))
+
+
+def resumir_caso(caso, carpeta_de_casos):
+    repeticiones = caso["arms"]["with"]
+    return {
+        "nombre": caso["name"],
+        "critico": _es_critico(carpeta_de_casos / caso["name"]),
+        "pasadas": sum(repeticion["passed"] for repeticion in repeticiones),
+        "repeticiones": len(repeticiones),
+        "falla": sorted({g["name"] for r in repeticiones for g in r["graders"] if not g["passed"]}),
+    }
+
+
+def errores_de_ejecucion(informe):
+    return [f"{caso['name']}: {r['error']}" for caso in informe["cases"] for r in caso["arms"]["with"] if r.get("error")]
+
+
+def resumir(informe, modelo):
+    casos = [resumir_caso(caso, CASOS) for caso in informe["cases"]]
+    return {
+        "fecha": date.today().isoformat(),
+        "modelo": modelo,
+        "claude_code": informe["claudeVersion"],
+        "huella_del_arnes": calcular_huella(RAIZ),
+        "casos": casos,
+    }
+
+
+def juzgar(casos):
+    rojos = [caso["nombre"] for caso in casos if caso["critico"] and caso["pasadas"] < caso["repeticiones"]]
+    if rojos:
+        return f"casos críticos en rojo: {', '.join(rojos)}"
+    tasa = sum(caso["pasadas"] for caso in casos) / sum(caso["repeticiones"] for caso in casos)
+    if tasa < TASA_MINIMA:
+        return f"la tasa de acierto es {tasa:.0%} y el mínimo es {TASA_MINIMA:.0%}"
+    return ""
+
+
+def _describir(caso):
+    linea = f"{caso['pasadas']}/{caso['repeticiones']} {caso['nombre']}"
+    if caso["critico"]:
+        linea += " (crítico)"
+    if caso["falla"]:
+        linea += f" — no cumple: {', '.join(caso['falla'])}"
+    return linea
+
+
+def _orden(opciones, destino):
+    return [
+        shutil.which("claude"), "plugin", "eval", str(RAIZ),
+        "--ablation", "none", "--scaffold", "--trust-plugin", "--no-publish",
+        "--allow-tools", "Write", "Edit",
+        "--model", opciones.modelo, "--runs", str(opciones.repeticiones),
+        "--concurrency", str(opciones.a_la_vez), "--max-cost-usd", str(opciones.maximo_usd),
+        "--json", str(destino),
+    ]  # fmt: skip
+
+
+def ejecutar(opciones):
+    with tempfile.TemporaryDirectory() as carpeta:
+        destino = Path(carpeta) / "informe.json"
+        proceso = subprocess.run(_orden(opciones, destino), cwd=carpeta, capture_output=True, encoding="utf-8", errors="replace")
+        if not destino.exists():
+            return Respuesta(NO_HECHO, f"No hay informe: {proceso.stderr[-800:]}")
+        informe = json.loads(destino.read_text(encoding="utf-8"))
+    errores = errores_de_ejecucion(informe)
+    if errores or informe["partial"]:
+        return Respuesta(NO_HECHO, "Medida incompleta, no se guarda:\n" + "\n".join(errores))
+    resultado = resumir(informe, opciones.modelo)
+    RESULTADO.write_text(json.dumps(resultado, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+    return verificar(opciones.estricto)
+
+
+def verificar(es_estricto):
+    if not RESULTADO.exists():
+        return Respuesta(NO_HECHO, "La suite no se ha ejecutado nunca: sin resultado no hay medida.")
+    resultado = json.loads(RESULTADO.read_text(encoding="utf-8"))
+    lineas = [_describir(caso) for caso in resultado["casos"]]
+    lineas.append(f"Medido el {resultado['fecha']} con {resultado['modelo']} (Claude Code {resultado['claude_code']}).")
+    problema = juzgar(resultado["casos"])
+    if problema:
+        return Respuesta(NO_HECHO, "\n".join([*lineas, f"EN ROJO: {problema}."]))
+    if resultado["huella_del_arnes"] != calcular_huella(RAIZ):
+        aviso = "AVISO: el arnés ha cambiado desde esta medida. Vuelve a pasar la suite con --ejecutar."
+        return Respuesta(int(es_estricto), "\n".join([*lineas, aviso]))
+    return Respuesta(HECHO, "\n".join([*lineas, "EN VERDE: mide el arnés actual."]))
+
+
+def leer_argumentos(argumentos):
+    lector = argparse.ArgumentParser()
+    lector.add_argument("--ejecutar", action="store_true")
+    lector.add_argument("--estricto", action="store_true")
+    lector.add_argument("--modelo", default="sonnet")
+    lector.add_argument("--repeticiones", type=int, default=3)
+    lector.add_argument("--a-la-vez", type=int, default=4)
+    lector.add_argument("--maximo-usd", type=float, default=5)
+    return lector.parse_args(argumentos)
+
+
+def main(argumentos):
+    opciones = leer_argumentos(argumentos)
+    if opciones.ejecutar:
+        respuesta = ejecutar(opciones)
+        print(respuesta.mensaje)
+        return respuesta.codigo
+    respuesta = verificar(opciones.estricto)
+    print(respuesta.mensaje)
+    return respuesta.codigo
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.exit(main(sys.argv[1:]))

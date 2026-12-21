@@ -1,0 +1,17 @@
+{
+  "id": "salida-de-comando-inventada",
+  "que_paso": "El 21/12/2026 un agente escribió en el README del plugin un ejemplo de salida de /guardrails:auditar que no salía de ninguna ejecución, con una mejora de «2,5 puntos» inventada. Se corrigió antes de publicarse.",
+  "por_que_fallo_el_arnes": "Ninguna regla decía que las salidas citadas en un documento se copian de una ejecución real.",
+  "comprobacion": {
+    "tipo": "texto",
+    "archivo": "plugin:skills/montar-guardarrailes/plantillas/AGENTS.md",
+    "debe_contener": [
+      "Las salidas de comandos y las cifras que se citan en un documento se copian de una ejecución real"
+    ]
+  },
+  "estado": "aceptado",
+  "fecha": "2026-12-21",
+  "visto_en_rojo": "falta «Las salidas de comandos y las cifras que se citan en un documento se copian de una ejecución real»",
+  "aceptado_por": "Fernando",
+  "sello": "af12d95ddbcb06758a5a073e73bca69c7f84e3d93d846ba93293c57d5725b9ae"
+}

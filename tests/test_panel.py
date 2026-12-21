@@ -23,7 +23,8 @@ HAY_NODE = shutil.which("node") is not None
 
 
 def evento(nombre, segundos_antes, agente=panel.PRINCIPAL, agente_id="", **extra):
-    return {"ts": AHORA - segundos_antes * SEGUNDO, "evento": nombre, "agente": agente, "agente_id": agente_id, **extra}
+    comun = {"v": 1, "sesion": "s1", "agente": agente, "agente_id": agente_id}
+    return {**comun, "ts": AHORA - segundos_antes * SEGUNDO, "tipo": nombre, **extra}
 
 
 def tramo_de(resumen, clave):
@@ -32,28 +33,28 @@ def tramo_de(resumen, clave):
 
 class PruebasDeQuienEstaDentro(unittest.TestCase):
     def test_un_subagente_que_entra_y_no_sale_esta_dentro(self):
-        eventos = [evento("SubagentStart", 30, "guardrails:planner", "a1")]
+        eventos = [evento("agent.start", 30, "guardrails:planner", "a1")]
         resumen = panel.resumir(eventos, AHORA)
         self.assertEqual(tramo_de(resumen, "a1")["estado"], "dentro")
         self.assertEqual(resumen["totales"]["dentro"], 1)
 
     def test_un_subagente_que_sale_figura_como_salio(self):
-        eventos = [evento("SubagentStart", 60, "guardrails:planner", "a1"), evento("SubagentStop", 10, "guardrails:planner", "a1")]
+        eventos = [evento("agent.start", 60, "guardrails:planner", "a1"), evento("agent.end", 10, "guardrails:planner", "a1")]
         resumen = panel.resumir(eventos, AHORA)
         self.assertEqual(tramo_de(resumen, "a1")["estado"], "salio")
         self.assertEqual((resumen["totales"]["entradas"], resumen["totales"]["salidas"], resumen["totales"]["dentro"]), (1, 1, 0))
 
     def test_un_subagente_sin_senal_de_salida_pasada_media_hora_se_avisa(self):
-        eventos = [evento("SubagentStart", 45 * 60, "guardrails:reviewer", "a2")]
+        eventos = [evento("agent.start", 45 * 60, "guardrails:reviewer", "a2")]
         self.assertEqual(tramo_de(panel.resumir(eventos, AHORA), "a2")["estado"], "sin_salida")
 
     def test_las_llamadas_y_los_bloqueos_se_cuentan_al_agente_que_los_hace(self):
         eventos = [
-            evento("SubagentStart", 50, "guardrails:implementer", "a3"),
-            evento("PreToolUse", 40, "guardrails:implementer", "a3", herramienta="Edit"),
-            evento("PreToolUse", 30, "guardrails:implementer", "a3", herramienta="Bash"),
-            evento("Bloqueado", 29, "guardrails:implementer", "a3", herramienta="Bash", orden="push"),
-            evento("PreToolUse", 20),
+            evento("agent.start", 50, "guardrails:implementer", "a3"),
+            evento("tool.invoked", 40, "guardrails:implementer", "a3", herramienta="Edit"),
+            evento("tool.invoked", 30, "guardrails:implementer", "a3", herramienta="Bash"),
+            evento("tool.blocked", 29, "guardrails:implementer", "a3", herramienta="Bash", orden="push"),
+            evento("tool.invoked", 20),
         ]
         resumen = panel.resumir(eventos, AHORA)
         self.assertEqual((tramo_de(resumen, "a3")["herramientas"], tramo_de(resumen, "a3")["bloqueos"]), (2, 1))
@@ -61,17 +62,17 @@ class PruebasDeQuienEstaDentro(unittest.TestCase):
         self.assertEqual((resumen["totales"]["bloqueos"], resumen["totales"]["herramientas"]), (1, 3))
 
     def test_el_principal_esta_activo_si_acaba_de_hacer_algo_y_esperando_si_no(self):
-        reciente = panel.resumir([evento("PreToolUse", 5)], AHORA)
-        antiguo = panel.resumir([evento("PreToolUse", 120)], AHORA)
+        reciente = panel.resumir([evento("tool.invoked", 5)], AHORA)
+        antiguo = panel.resumir([evento("tool.invoked", 120)], AHORA)
         self.assertEqual(tramo_de(reciente, panel.PRINCIPAL)["estado"], "activo")
         self.assertEqual(tramo_de(antiguo, panel.PRINCIPAL)["estado"], "esperando")
 
     def test_terminar_la_sesion_saca_al_principal(self):
-        eventos = [evento("PreToolUse", 30), evento("SessionEnd", 5)]
+        eventos = [evento("tool.invoked", 30), evento("session.end", 5)]
         self.assertEqual(tramo_de(panel.resumir(eventos, AHORA), panel.PRINCIPAL)["estado"], "salio")
 
     def test_solo_se_muestran_los_ultimos_eventos(self):
-        eventos = [evento("PreToolUse", 1000 - n) for n in range(panel.MAX_EVENTOS_MOSTRADOS + 25)]
+        eventos = [evento("tool.invoked", 1000 - n) for n in range(panel.MAX_EVENTOS_MOSTRADOS + 25)]
         self.assertEqual(len(panel.resumir(eventos, AHORA)["ultimos"]), panel.MAX_EVENTOS_MOSTRADOS)
 
 
@@ -89,7 +90,7 @@ class PruebasDeLaLecturaDeEventos(unittest.TestCase):
         self.assertEqual(panel.leer_eventos(self.raiz), [])
 
     def test_las_lineas_rotas_o_sin_forma_de_evento_se_ignoran(self):
-        buena = json.dumps(evento("SubagentStart", 5, "x", "a1"))
+        buena = json.dumps(evento("agent.start", 5, "x", "a1"))
         self._escribir(f"{buena}\nesto no es json\n[1, 2]\n{{\"ts\": 1}}\n")
         self.assertEqual(len(panel.leer_eventos(self.raiz)), 1)
 
@@ -151,7 +152,7 @@ class PruebasDeLosHooks(unittest.TestCase):
         proceso = self._lanzar("registrar-evento.js", entrada)
         apunte = self._apuntes()[0]
         self.assertEqual(proceso.returncode, 0)
-        self.assertEqual((apunte["evento"], apunte["agente"], apunte["agente_id"], apunte["herramienta"]), ("PreToolUse", "guardrails:reviewer", "a9", "Bash"))
+        self.assertEqual((apunte["tipo"], apunte["agente"], apunte["agente_id"], apunte["herramienta"]), ("tool.invoked", "guardrails:reviewer", "a9", "Bash"))
         self.assertNotIn("CLAVE_SECRETA", (self.proyecto / panel.EVENTOS).read_text(encoding="utf-8"))
 
     def test_registrar_evento_con_entrada_rota_no_falla_ni_escribe(self):
@@ -166,7 +167,7 @@ class PruebasDeLosHooks(unittest.TestCase):
         self.assertEqual(proceso.returncode, 2)
         self.assertIn("push", proceso.stderr)
         apunte = self._apuntes()[0]
-        self.assertEqual((apunte["evento"], apunte["orden"]), ("Bloqueado", "push"))
+        self.assertEqual((apunte["tipo"], apunte["regla"]), ("tool.blocked", "git.push"))
         self.assertNotIn("origin", (self.proyecto / panel.EVENTOS).read_text(encoding="utf-8"))
 
     def test_bloquear_git_deja_pasar_un_comando_normal_y_no_apunta_nada(self):

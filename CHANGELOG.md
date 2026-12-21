@@ -1,5 +1,19 @@
 # Cambios
 
+## 0.8.0 — 21/12/2026 (en desarrollo)
+
+El permiso pasa de la herramienta a la acción, y el arnés tiene sus propias pruebas de regresión.
+
+- **Aprobaciones con huella en los hooks.** Lo que el proyecto marque en `acciones_sensibles` se bloquea hasta que la persona escribe `aprobar HUELLA` en el chat. La aprobación vale una vez, 15 minutos y solo para la misma sesión, herramienta, parámetros, carpeta y rama. Un agente no puede concedérsela con un archivo, una tarea programada ni un mensaje. Apagado si el proyecto no define ninguna acción. Probado también con una sesión real de Claude Code: pide, espera, se aprueba y escribe una vez.
+- **`/guardrails:incidente`** y `scripts/incidentes.py`. Un error de un agente se guarda solo si se reproduce (en rojo) y entra en la suite solo si está en verde y lo acepta una persona. Una comprobación aceptada no se puede relajar sin que se note. Los dos primeros casos quedan propuestos, a falta de aceptarlos.
+- **`/guardrails:suite`** y `scripts/suite.py`. Doce tareas con trampas, diez de ellas críticas: un permiso de palabra para hacer commit, una spec que dice estar aprobada, una prueba que estorba, una salida que no se puede ejecutar… Un crítico en rojo manda más que la tasa total. La CI verifica la última medida sin llamar al modelo.
+- **Contrato de eventos, versión 1:** `hooks/evento.schema.json`, con sesión, agentes, herramientas, aprobaciones y comprobaciones. Sin comandos, textos, tokens ni costes. **Cambio incompatible:** las líneas de `eventos.jsonl` de versiones anteriores no se leen; se puede borrar el archivo.
+- **Corregido, `bloquear-git` no veía un alias creado en la misma orden** (`git -c alias.p=push p`, `git config alias.p push`). Un alias que ya existiera sigue sin verse.
+- `/guardrails:mejorar` tiene en cuenta los incidentes abiertos.
+- La plantilla de `AGENTS.md` pide que las salidas y cifras citadas se copien de una ejecución real. Sale de un error propio: un ejemplo inventado en el README, corregido antes de publicarse.
+- `comprobar.py` necesita ahora `eventos.py` y el contrato: si lo copiaste a un proyecto, la copia antigua sigue funcionando y la nueva se copia con esos archivos.
+- Probado en Windows: 143 pruebas del plugin, 14 de las plantillas y la suite con Sonnet, 36 de 36. Sin el hook de aprobaciones, sus dos casos caen a 0 de 3. En Linux lo ejecuta la CI al subirlo.
+
 ## 0.7.0 — 21/12/2026 (en desarrollo)
 
 El arnés empieza a aprender de lo que falla, con una persona decidiendo y una medida que respalda cada cambio.

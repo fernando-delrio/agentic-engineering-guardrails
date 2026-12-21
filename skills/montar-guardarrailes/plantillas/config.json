@@ -1,0 +1,10 @@
+{
+  "acciones_sensibles": [
+    { "nombre": "publicar-paquete", "patron": "\\b(npm|pnpm|yarn)\\s+publish\\b|\\btwine\\s+upload\\b" },
+    { "nombre": "tirar-trabajo-de-git", "patron": "\\bgit\\b.*\\b(reset\\s+--hard|clean\\s+-\\w*f|branch\\s+(-D|--delete))" },
+    { "nombre": "borrar-en-bloque", "patron": "\\brm\\s+(-\\S+\\s+)*-(\\w*r|-recursive)|\\bRemove-Item\\b.*-Recurse" },
+    { "nombre": "cambiar-github", "patron": "\\bgh\\s+(pr\\s+merge|release\\s+(create|delete)|repo\\s+(delete|edit))\\b" },
+    { "nombre": "borrar-datos", "patron": "\\b(DROP\\s+(TABLE|DATABASE|SCHEMA)|TRUNCATE\\s+TABLE)\\b" },
+    { "nombre": "cambiar-infraestructura", "patron": "\\b(terraform|tofu)\\s+(apply|destroy)\\b|\\bdocker\\s+compose\\b.*\\bdown\\b.*(-v|--volumes)\\b" }
+  ]
+}

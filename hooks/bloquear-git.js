@@ -1,4 +1,4 @@
-const { anotarEvento } = require('./eventos.cjs')
+const { anotarEvento, leerEntrada } = require('./eventos.cjs')
 
 // Hook PreToolUse del plugin guardrails: Git es de la persona.
 // Por qué un hook y no una frase en CLAUDE.md: una frase se puede olvidar o saltar; esto se
@@ -14,22 +14,12 @@ const ORDEN_DE_GIT_RESERVADA = new RegExp(
   `\\bgit\\b(?:\\.exe)?["']?(?:\\s+(?:${OPCION_CON_VALOR_APARTE}|${OPCION_SUELTA}))*\\s+["']?(add|stage|commit|push)\\b`,
   'i',
 )
+// git -c alias.p=push p, o git config alias.p push: la orden reservada va dentro del alias.
+const ALIAS_DE_ORDEN_RESERVADA = /\bgit\b.*\balias\.[\w-]+["'\s=]+(?:!?\s*git\s+)?(add|stage|commit|push)\b/i
 const LINEA_PARTIDA = /[\\`]\r?\n/g
 
 // Código de salida con el que Claude Code no ejecuta el comando y le enseña el motivo al agente.
 const NO_EJECUTAR = 2
-
-// Único sitio de este archivo que recoge errores.
-const intentarSinEsperar = (funcion) => {
-  try {
-    return { valor: funcion(), error: null }
-  } catch (fallo) {
-    return { valor: null, error: fallo }
-  }
-}
-
-const leerEntrada = async () =>
-  Buffer.concat(await Array.fromAsync(process.stdin)).toString('utf8')
 
 const comandoDe = (entrada) => (entrada?.tool_input?.command ?? '').replace(LINEA_PARTIDA, ' ')
 
@@ -41,13 +31,12 @@ const explicacion = (orden) =>
   ].join('\n')
 
 const revisarComando = async () => {
-  const texto = await leerEntrada()
-  // Si la entrada no es JSON no hay comando que revisar: no se bloquea nada.
-  const { valor: entrada, error } = intentarSinEsperar(() => JSON.parse(texto))
-  if (error) return
-  const coincidencia = comandoDe(entrada).match(ORDEN_DE_GIT_RESERVADA)
+  // Si la entrada no es JSON llega null: no hay comando que revisar.
+  const entrada = await leerEntrada()
+  const comando = comandoDe(entrada)
+  const coincidencia = comando.match(ORDEN_DE_GIT_RESERVADA) ?? comando.match(ALIAS_DE_ORDEN_RESERVADA)
   if (!coincidencia) return
-  anotarEvento(entrada, { evento: 'Bloqueado', orden: coincidencia[1] })
+  anotarEvento(entrada, 'tool.blocked', { herramienta: entrada.tool_name ?? '', regla: `git.${coincidencia[1].toLowerCase()}` })
   process.stderr.write(explicacion(coincidencia[1]) + '\n')
   process.exitCode = NO_EJECUTAR
 }

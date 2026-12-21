@@ -36,6 +36,12 @@ jobs:
       - name: Pruebas del plugin (incluye los casos del hook de Git)
         run: python -m unittest discover -s tests -v
 
+      - name: Ningún incidente aceptado vuelve
+        run: python scripts/incidentes.py .
+
+      - name: La última medida con modelo no tiene críticos en rojo
+        run: python scripts/suite.py
+
       - name: Pruebas de las plantillas
         working-directory: skills/montar-guardarrailes/plantillas
         run: |

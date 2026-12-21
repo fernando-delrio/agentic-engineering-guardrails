@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Evento del arnés, versión 1",
+  "description": "Una línea de .guardrails/eventos.jsonl. Lista cerrada: lo que no está aquí no se escribe. Sin comandos, textos, rutas, tokens ni costes.",
+  "oneOf": [
+    { "$ref": "#/$defs/session.start" },
+    { "$ref": "#/$defs/session.checkpoint" },
+    { "$ref": "#/$defs/session.end" },
+    { "$ref": "#/$defs/agent.start" },
+    { "$ref": "#/$defs/agent.end" },
+    { "$ref": "#/$defs/tool.invoked" },
+    { "$ref": "#/$defs/tool.blocked" },
+    { "$ref": "#/$defs/approval.requested" },
+    { "$ref": "#/$defs/approval.granted" },
+    { "$ref": "#/$defs/approval.denied" },
+    { "$ref": "#/$defs/approval.used" },
+    { "$ref": "#/$defs/check.executed" }
+  ],
+  "$defs": {
+    "comun": {
+      "type": "object",
+      "required": ["v", "ts", "tipo", "sesion", "agente", "agente_id"],
+      "properties": {
+        "v": { "type": "integer", "enum": [1] },
+        "ts": { "type": "integer", "description": "Milisegundos desde 1970" },
+        "tipo": { "type": "string", "maxLength": 40 },
+        "sesion": { "type": "string", "maxLength": 8 },
+        "agente": { "type": "string", "maxLength": 80 },
+        "agente_id": { "type": "string", "maxLength": 80 }
+      }
+    },
+    "session.start": {
+      "allOf": [{ "$ref": "#/$defs/comun" }],
+      "required": [],
+      "properties": { "tipo": { "const": "session.start" }, "motivo": { "type": "string", "maxLength": 40 } },
+      "unevaluatedProperties": false
+    },
+    "session.checkpoint": {
+      "allOf": [{ "$ref": "#/$defs/comun" }],
+      "required": [],
+      "properties": { "tipo": { "const": "session.checkpoint" }, "motivo": { "type": "string", "maxLength": 40 } },
+      "unevaluatedProperties": false
+    },
+    "session.end": {
+      "allOf": [{ "$ref": "#/$defs/comun" }],
+      "required": [],
+      "properties": { "tipo": { "const": "session.end" }, "motivo": { "type": "string", "maxLength": 40 } },
+      "unevaluatedProperties": false
+    },
+    "agent.start": {
+      "allOf": [{ "$ref": "#/$defs/comun" }],
+      "required": [],
+      "properties": { "tipo": { "const": "agent.start" } },
+      "unevaluatedProperties": false
+    },
+    "agent.end": {
+      "allOf": [{ "$ref": "#/$defs/comun" }],
+      "required": [],
+      "properties": { "tipo": { "const": "agent.end" } },
+      "unevaluatedProperties": false
+    },
+    "tool.invoked": {
+      "allOf": [{ "$ref": "#/$defs/comun" }],
+      "required": ["herramienta"],
+      "properties": { "tipo": { "const": "tool.invoked" }, "herramienta": { "type": "string", "maxLength": 120 } },
+      "unevaluatedProperties": false
+    },
+    "tool.blocked": {
+      "allOf": [{ "$ref": "#/$defs/comun" }],
+      "required": ["herramienta", "regla"],
+      "properties": {
+        "tipo": { "const": "tool.blocked" },
+        "herramienta": { "type": "string", "maxLength": 120 },
+        "regla": { "type": "string", "maxLength": 60 }
+      },
+      "unevaluatedProperties": false
+    },
+    "approval.requested": {
+      "allOf": [{ "$ref": "#/$defs/comun" }],
+      "required": ["huella", "regla"],
+      "properties": {
+        "tipo": { "const": "approval.requested" },
+        "huella": { "type": "string", "maxLength": 8 },
+        "regla": { "type": "string", "maxLength": 60 }
+      },
+      "unevaluatedProperties": false
+    },
+    "approval.granted": {
+      "allOf": [{ "$ref": "#/$defs/comun" }],
+      "required": ["huella", "regla"],
+      "properties": {
+        "tipo": { "const": "approval.granted" },
+        "huella": { "type": "string", "maxLength": 8 },
+        "regla": { "type": "string", "maxLength": 60 }
+      },
+      "unevaluatedProperties": false
+    },
+    "approval.denied": {
+      "allOf": [{ "$ref": "#/$defs/comun" }],
+      "required": ["huella", "regla"],
+      "properties": {
+        "tipo": { "const": "approval.denied" },
+        "huella": { "type": "string", "maxLength": 8 },
+        "regla": { "type": "string", "maxLength": 60 }
+      },
+      "unevaluatedProperties": false
+    },
+    "approval.used": {
+      "allOf": [{ "$ref": "#/$defs/comun" }],
+      "required": ["huella", "regla"],
+      "properties": {
+        "tipo": { "const": "approval.used" },
+        "huella": { "type": "string", "maxLength": 8 },
+        "regla": { "type": "string", "maxLength": 60 }
+      },
+      "unevaluatedProperties": false
+    },
+    "check.executed": {
+      "allOf": [{ "$ref": "#/$defs/comun" }],
+      "required": ["fallo_id", "nivel", "resultado"],
+      "properties": {
+        "tipo": { "const": "check.executed" },
+        "fallo_id": { "type": "string", "maxLength": 8 },
+        "nivel": { "type": "string", "enum": ["ejecutar", "romper"] },
+        "resultado": { "type": "string", "enum": ["pasa", "falla"] }
+      },
+      "unevaluatedProperties": false
+    }
+  }
+}

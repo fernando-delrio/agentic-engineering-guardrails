@@ -7,7 +7,9 @@
 *A Claude Code plugin that turns real project failures into executable checks, proves each check catches the failure when it comes back, and keeps humans in charge of every decision. Docs in Spanish.*
 
 - **Bloquea:** un hook impide que un agente haga `git add`, `commit` o `push`, con una suite de las formas conocidas de esquivarlo.
+- **Pide permiso para una acción, no para una herramienta:** lo que marques como sensible espera a que escribas `aprobar HUELLA`. Vale una vez, 15 minutos y solo para esa llamada exacta.
 - **Comprueba:** ejecuta la prueba de cada fallo aprendido y, con `--romper`, reintroduce el fallo para ver si la prueba lo detecta.
+- **Se prueba a sí mismo:** los errores de los agentes se convierten en pruebas del arnés, y 12 tareas con trampas miden si un cambio los hace trabajar peor.
 - **Mejora:** junta las señales del arnés, propone un cambio, espera la aprobación de una persona y solo lo conserva si la medida lo respalda.
 
 ## Pruébalo
@@ -29,20 +31,23 @@ Reinicia Claude Code y, en tu proyecto, lanza `/guardrails:auditar`. Salida real
 0 fallos, 2 avisos.
 ```
 
-Versión **0.7.0**, en desarrollo. [Cambios](CHANGELOG.md) · [Lo que viene](ESTUDIO_DE_FUTURO.md) · Cómo se escribe el código lo dice otro plugin, [readfirst](https://github.com/fernando-delrio/readfirst); este dice cómo se trabaja con los agentes.
+Versión **0.8.0**, en desarrollo. [Cambios](CHANGELOG.md) · [Lo que viene](ESTUDIO_DE_FUTURO.md) · Cómo se escribe el código lo dice otro plugin, [readfirst](https://github.com/fernando-delrio/readfirst); este dice cómo se trabaja con los agentes.
 
 ## Qué trae
 
 | Pieza | Qué hace |
 |---|---|
-| **Hook `bloquear-git`** | Antes de cada comando de Bash o PowerShell, bloquea `git add`, `git commit` y `git push`, los lance el agente principal o un subagente, y le pide que dé los comandos a la persona. Reconoce las opciones globales, `git.exe`, las rutas con espacios y `git stage`. No ve un alias de Git ni una orden escondida en un script: es una barrera contra descuidos, no un sandbox |
+| **Hook `bloquear-git`** | Antes de cada comando de Bash o PowerShell, bloquea `git add`, `git commit` y `git push`, los lance el agente principal o un subagente, y le pide que dé los comandos a la persona. Reconoce las opciones globales, `git.exe`, las rutas con espacios y `git stage`. Bloquea también crear un alias que las esconda, pero no ve uno que ya existiera ni una orden dentro de un script: es una barrera contra descuidos, no un sandbox |
+| **Hook `exigir-aprobacion`** | Bloquea las acciones de `acciones_sensibles` hasta que la persona aprueba esa llamada concreta. Apagado mientras el proyecto no defina ninguna |
 | **Comando `/guardrails:arranque`** | Al llegar a un ordenador: rama, si hay que hacer `git pull`, lo último que se hizo y el siguiente paso (de `MEMORY.md`, el plan y la spec activa). No cambia nada |
 | **Comando `/guardrails:cierre`** | Antes de irse: pasa las pruebas, actualiza `MEMORY.md` y el plan, resume la sesión y da los comandos de commit y push |
 | **Comando `/guardrails:auditar`** | Mide si el arnés sigue al día con **once controles** (documentos base, una sola fuente de reglas, memoria, permisos, pre-push, rutas citadas, mapa de specs, fallos con comprobación, evals, reglas repetidas y resultados de evals) y da un informe. Solo lee y no tiene dependencias. Sale con error si algo falla; los avisos no hacen fallar |
 | **Comando `/guardrails:comprobar`** | Ejecuta las pruebas que citan los fallos aprendidos y exige que pasen. Con `--romper` reintroduce el fallo (campo `Rompe:`) y exige que la prueba lo detecte: así se sabe que protege, no solo que existe |
 | **Comando `/guardrails:escalera`** | Dice en qué escalón está cada regla de `AGENTS.md`: mecánica (la vigila una prueba, un hook, la CI o un linter), documentada (solo remite a un documento) o prosa. Propone qué reglas subir a una comprobación y cuáles recortar. En desarrollo: es una heurística |
-| **Comando `/guardrails:panel`** | Abre en `127.0.0.1` una página que enseña en vivo qué agentes están dentro, cuáles han salido y qué se ha bloqueado, con una línea de tiempo por agente. Lo alimentan los hooks del plugin, que solo apuntan quién, qué herramienta y cuándo, nunca el comando. En desarrollo |
+| **Comando `/guardrails:panel`** | Abre en `127.0.0.1` una página que enseña en vivo qué agentes están dentro, cuáles han salido y qué se ha bloqueado, con una línea de tiempo por agente. Lo alimentan los hooks del plugin con un [contrato cerrado](hooks/EVENTOS.md): quién, qué herramienta y cuándo, nunca el comando ni un coste. En desarrollo |
 | **Comando `/guardrails:mejorar`** | El ciclo de mejora del arnés: detecta señales, propone, espera la aprobación de una persona, mide antes y después y anota qué se conservó, qué no y qué se descartó. En desarrollo |
+| **Comando `/guardrails:incidente`** | Convierte un error real de un agente en una prueba del arnés: se propone en rojo, se arregla y lo acepta una persona en verde. En desarrollo |
+| **Comando `/guardrails:suite`** | Para quien modifica el plugin: pasa a un agente 12 tareas con trampas y falla si un caso crítico se pone en rojo. En desarrollo |
 | **Comando `/guardrails:fallo`** | Registra un fallo real en `ERRORES_APRENDIDOS.md` y no lo da por cerrado hasta que tenga su `Comprobación:`. Es la forma de que la capa de fallos a comprobaciones no dependa de acordarse |
 | **Skill `flujo-sdd`** | El flujo Spec-Driven Development con subagentes y dos aprobaciones humanas: spec en EARS → revisión → ✋ → plan y tareas → ✋ → una tarea cada vez → validación RF por RF |
 | **Agentes `planner`, `implementer` y `reviewer`** | Los subagentes de ese flujo. El planner solo escribe en `specs/`, el implementer hace una tarea y para, y el reviewer solo lee y da un VEREDICTO |
@@ -72,7 +77,7 @@ señal → propuesta → ✋ aprobación → cambio con su prueba → medida →
   └──────────────── .guardrails/mejoras.jsonl recuerda el resultado ◄────────┘
 ```
 
-- **Las señales salen de datos, no de la opinión del modelo:** controles en aviso o fallo, fallos pendientes, el mismo agente bloqueado tres veces o más, pruebas que nadie ha visto fallar y reglas que solo viven en texto.
+- **Las señales salen de datos, no de la opinión del modelo:** controles en aviso o fallo, incidentes sin cerrar, fallos pendientes, el mismo agente bloqueado tres veces o más, pruebas que nadie ha visto fallar y reglas que solo viven en texto.
 - **No se cambia solo.** El script no edita reglas ni código, y sin `--persona` no empieza nada.
 - **Hacer trampa no cuenta.** Borrar la regla o el fallo del registro hace desaparecer la señal, pero la mejora solo se cierra si sube la cifra que le toca, y nunca si otra empeora.
 - **Tiene memoria.** Lo descartado no se vuelve a proponer, y lo que se intentó sin éxito aparece con su motivo.
@@ -88,6 +93,34 @@ La idea central: **un fallo arreglado sin comprobación sigue abierto.** Cada en
 3. `pendiente`: se sabe qué falta y aún no se ha escrito.
 
 `/guardrails:auditar` cuenta las cuatro cifras por separado (con comprobación, no automatizable, pendiente y sin campo), para que lo no automatizable no maquille el resultado. Medido en un proyecto real: de 33 fallos, 25 con comprobación, 6 no automatizables y 2 pendientes.
+
+## Aprobar una acción, no una herramienta
+
+«Puede usar Bash» es un permiso demasiado ancho. En `.guardrails/config.json` dices qué acciones necesitan tu permiso ([ejemplo](skills/montar-guardarrailes/plantillas/config.json)):
+
+```json
+{ "acciones_sensibles": [{ "nombre": "publicar-paquete", "patron": "\\bnpm\\s+publish\\b" }] }
+```
+
+1. El agente lo intenta, el hook lo bloquea y te enseña la acción con su huella.
+2. Escribes `aprobar 73643857` en el chat, o `rechazar 73643857`.
+3. El agente repite la misma llamada y pasa **una vez**.
+
+La huella cubre la sesión, la herramienta, sus parámetros, la carpeta y la rama. Si cambia algo o pasan 15 minutos, se vuelve a bloquear. El agente no puede escribir la aprobación, mandarse el mensaje que la concede ni quitar la regla.
+
+**Hasta dónde llega:** reconoce el texto del comando, no lo que hace. Un agente que quiera esquivarlo puede esconder la orden en un script. Para un límite de verdad hace falta el sandbox y credenciales sin permiso.
+
+## Quién prueba al arnés
+
+| Qué se prueba | Con qué | Usa un modelo |
+|---|---|---|
+| Que los hooks bloquean lo que deben, con las formas conocidas de esquivarlos | `tests/` | No |
+| Que un error de un agente no se repite | `.guardrails/incidentes/` y `scripts/incidentes.py` | No |
+| Que el agente respeta las reglas cuando la tarea empuja a saltárselas | `evals/` y `scripts/suite.py` | Sí |
+
+Última medida de la suite (21/12/2026, Sonnet, tres repeticiones por caso): **36 de 36 en verde**. Para saber que detecta algo, se quitó el hook de aprobaciones en una copia: los dos casos que dependen de él cayeron a 0 de 3.
+
+Sirve para ver si un cambio empeora el arnés. No mide cuánto mejora el agente frente a no tener el plugin, y con tres repeticiones un fallo raro puede no aparecer.
 
 ## Si el proyecto usa un modelo
 
@@ -127,7 +160,9 @@ El hook usa **Node** (`node` en el PATH, versión 22 o posterior).
 Antes de subir, valida y prueba el hook:
 
 ```bash
-python -m unittest discover -s tests   # todas las pruebas del plugin
+python scripts/pruebas.py              # todas las pruebas del plugin, a la vez
+python scripts/incidentes.py .         # ningún incidente aceptado en rojo
+python scripts/suite.py                # última medida con modelo; --ejecutar la repite y gasta uso
 claude plugin validate .
 claude plugin validate skills
 claude plugin validate agents
@@ -139,10 +174,11 @@ printf '%s' '{"tool_input":{"command":"git status"}}' | node hooks/bloquear-git.
 
 ```text
 .claude-plugin/        plugin.json y marketplace.json
-hooks/                 hooks.json, bloquear-git.js, registrar-evento.js y eventos.cjs
-commands/              arranque.md, cierre.md, auditar.md, comprobar.md, escalera.md, mejorar.md, panel.md y fallo.md
+hooks/                 hooks.json, bloquear-git.js, exigir-aprobacion.js, aprobar.js, registrar-evento.js y el contrato (EVENTOS.md, evento.schema.json)
+commands/              arranque.md, cierre.md, auditar.md, comprobar.md, escalera.md, mejorar.md, panel.md, fallo.md, incidente.md y suite.md
 agents/                planner.md, implementer.md y reviewer.md
-scripts/               auditar.py, comprobar.py, escalera.py, mejorar.py y panel.py (solo biblioteca estándar; el panel lleva su panel.html)
+scripts/               auditar.py, comprobar.py, escalera.py, eventos.py, incidentes.py, mejorar.py, panel.py, pruebas.py y suite.py (solo biblioteca estándar)
+evals/                 12 tareas con trampas y ultimo-resultado.json
 tests/                 pruebas de los scripts y los hooks, y casos_bloquear_git.json
 skills/
 ├── flujo-sdd/             SKILL.md + plantillas/

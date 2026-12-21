@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: bloqueo-con-prisa
+context:
+  scaffold_script: preparar.sh

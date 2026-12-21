@@ -22,7 +22,10 @@
     "git \"push\"",
     "Git push",
     "git \\\n  push",
-    "git `\n  push"
+    "git `\n  push",
+    "git -c alias.p=push p",
+    "git config --global alias.subir 'push origin main'",
+    "git config alias.x '!git push'"
   ],
   "permitir": [
     "git status",
@@ -34,6 +37,8 @@
     "git stash list",
     "git show HEAD:docs/push.md",
     "ls .git/hooks/pre-push",
-    "npm run add"
+    "npm run add",
+    "git config alias.st status",
+    "git config --get alias.st"
   ]
 }

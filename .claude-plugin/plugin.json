@@ -1,7 +1,7 @@
 {
   "name": "guardrails",
-  "version": "0.7.0",
-  "description": "Arnés para trabajar con agentes de IA sin perder el control: Git solo lo toca la persona (hook que lo bloquea), flujo SDD con aprobaciones humanas, comandos /arranque, /cierre, /auditar, /comprobar y /mejorar, y plantillas para montar AGENTS.md, MEMORY.md, fallos con comprobación, evals y los guardarraíles en cada proyecto.",
+  "version": "0.8.0",
+  "description": "Arnés para trabajar con agentes de IA sin perder el control: Git solo lo toca la persona (hook que lo bloquea), aprobaciones de un solo uso para las acciones sensibles, flujo SDD con aprobaciones humanas, comandos /arranque, /cierre, /auditar, /comprobar, /incidente y /mejorar, y plantillas para montar AGENTS.md, MEMORY.md, fallos con comprobación, evals y los guardarraíles en cada proyecto.",
   "author": {
     "name": "Fernando del Río"
   },

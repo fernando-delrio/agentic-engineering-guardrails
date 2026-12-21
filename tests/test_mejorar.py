@@ -60,7 +60,7 @@ class ConProyecto(unittest.TestCase):
 
 def bloqueo(segundos=0):
     ts = int((time.time() + segundos) * 1000)
-    return {"ts": ts, "evento": "Bloqueado", "agente": "principal", "orden": "push", "sesion": "s0"}
+    return {"v": 1, "ts": ts, "tipo": "tool.blocked", "agente": "principal", "agente_id": "", "sesion": "s0", "herramienta": "Bash", "regla": "git.push"}
 
 
 class PruebasDeLoQueDetecta(ConProyecto):
@@ -142,7 +142,7 @@ class PruebasDeLoQueSeConserva(ConProyecto):
         self.apuntar_eventos([bloqueo(-9), bloqueo(-8), bloqueo(-7)])
         self.empezar_la_primera(mejorar.BLOQUEO)
         self.assertIn("0 de 3 sesiones", mejorar.cerrar(self.raiz).mensaje)
-        self.apuntar_eventos([{**bloqueo(60), "evento": "SessionEnd", "sesion": f"s{n}"} for n in range(3)])
+        self.apuntar_eventos([{"v": 1, "ts": bloqueo(60)["ts"], "tipo": "session.end", "agente": "principal", "agente_id": "", "sesion": f"s{n}"} for n in range(3)])
         self.assertEqual(mejorar.cerrar(self.raiz).codigo, mejorar.HECHO)
 
     def test_un_bloqueo_que_vuelve_no_se_cierra(self):
@@ -150,6 +150,26 @@ class PruebasDeLoQueSeConserva(ConProyecto):
         self.empezar_la_primera(mejorar.BLOQUEO)
         self.apuntar_eventos([bloqueo(60)])
         self.assertIn("ha vuelto a pasar", mejorar.cerrar(self.raiz).mensaje)
+
+
+class PruebasConIncidentes(ConProyecto):
+    def setUp(self):
+        super().setUp()
+        comprobacion = {"tipo": "texto", "archivo": "AGENTS.md", "debe_contener": ["regla nueva"]}
+        borrador = {"id": "sin-regla", "que_paso": "x", "por_que_fallo_el_arnes": "y", "comprobacion": comprobacion}
+        mejorar.incidentes.proponer(self.raiz, borrador)
+
+    def test_se_cierra_cuando_una_persona_lo_acepta(self):
+        self.empezar_la_primera(mejorar.INCIDENTE)
+        self.escribir("AGENTS.md", "regla nueva\n")
+        self.assertIn("la señal sigue ahí", mejorar.cerrar(self.raiz).mensaje)
+        mejorar.incidentes.aceptar(self.raiz, "sin-regla", PERSONA)
+        self.assertEqual(mejorar.cerrar(self.raiz).codigo, mejorar.HECHO)
+
+    def test_borrar_el_incidente_no_se_conserva(self):
+        self.empezar_la_primera(mejorar.INCIDENTE)
+        (self.raiz / mejorar.incidentes.CARPETA / "sin-regla.json").unlink()
+        self.assertIn("baja incidentes", mejorar.cerrar(self.raiz).mensaje)
 
 
 class PruebasQueEjecutanDeVerdad(ConProyecto):

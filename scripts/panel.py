@@ -12,34 +12,16 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-EVENTOS = Path(".guardrails") / "eventos.jsonl"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from eventos import EVENTOS, PRINCIPAL, leer_eventos  # noqa: E402, F401
+
 PAGINA = Path(__file__).resolve().parent / "panel.html"
 DIRECCION_LOCAL = "127.0.0.1"
 PUERTO_POR_DEFECTO = 8765
-PRINCIPAL = "principal"
-MAX_EVENTOS_LEIDOS = 5000
 MAX_EVENTOS_MOSTRADOS = 60
 SEGUNDOS_DE_ACTIVIDAD = 20
 SEGUNDOS_SIN_SALIDA = 30 * 60
 MILISEGUNDOS = 1000
-
-
-def leer_eventos(raiz):
-    ruta = raiz / EVENTOS
-    if not ruta.exists():
-        return []
-    lineas = ruta.read_text(encoding="utf-8").splitlines()[-MAX_EVENTOS_LEIDOS:]
-    return [evento for evento in (_leer_linea(linea) for linea in lineas) if evento]
-
-
-def _leer_linea(linea):
-    try:
-        evento = json.loads(linea)
-    except ValueError:
-        return None
-    if isinstance(evento, dict) and "ts" in evento and "evento" in evento:
-        return evento
-    return None
 
 
 def _tramo_nuevo(clave, evento):
@@ -72,18 +54,19 @@ def _es_bloqueado(tramo, evento):
 
 
 ACCIONES = {
-    "SubagentStart": _entra,
-    "SubagentStop": _sale,
-    "SessionEnd": _sale,
-    "PreToolUse": _usa_herramienta,
-    "Bloqueado": _es_bloqueado,
+    "agent.start": _entra,
+    "agent.end": _sale,
+    "session.start": _entra,
+    "session.end": _sale,
+    "tool.invoked": _usa_herramienta,
+    "tool.blocked": _es_bloqueado,
 }
 
 
 def _aplicar(tramos, evento):
     clave = evento.get("agente_id") or PRINCIPAL
     tramo = tramos.setdefault(clave, _tramo_nuevo(clave, evento))
-    ACCIONES.get(evento["evento"], lambda *_: None)(tramo, evento)
+    ACCIONES.get(evento["tipo"], lambda *_: None)(tramo, evento)
     tramo["ultima"] = max(tramo["ultima"], evento["ts"])
 
 
@@ -107,8 +90,8 @@ def clasificar_estado(tramo, ahora):
     return "dentro"
 
 
-def _contar(eventos, nombre):
-    return sum(evento["evento"] == nombre for evento in eventos)
+def _contar(eventos, tipo):
+    return sum(evento["tipo"] == tipo for evento in eventos)
 
 
 def resumir(eventos, ahora):
@@ -120,10 +103,11 @@ def resumir(eventos, ahora):
         "ultimos": eventos[-MAX_EVENTOS_MOSTRADOS:],
         "totales": {
             "dentro": len(dentro),
-            "entradas": _contar(eventos, "SubagentStart"),
-            "salidas": _contar(eventos, "SubagentStop"),
-            "bloqueos": _contar(eventos, "Bloqueado"),
-            "herramientas": _contar(eventos, "PreToolUse"),
+            "entradas": _contar(eventos, "agent.start"),
+            "salidas": _contar(eventos, "agent.end"),
+            "bloqueos": _contar(eventos, "tool.blocked"),
+            "herramientas": _contar(eventos, "tool.invoked"),
+            "aprobaciones": _contar(eventos, "approval.granted"),
         },
     }
 

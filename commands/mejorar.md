@@ -1,5 +1,5 @@
 ---
-description: Mejora el propio arnés con pruebas. Junta las señales (auditor, fallos pendientes, bloqueos repetidos, pruebas sin demostrar y reglas en prosa), propone una mejora, espera la aprobación de una persona y solo la conserva si la medida lo respalda.
+description: Mejora el propio arnés con pruebas. Junta las señales (auditor, incidentes abiertos, fallos pendientes, bloqueos repetidos, pruebas sin demostrar y reglas en prosa), propone una mejora, espera la aprobación de una persona y solo la conserva si la medida lo respalda.
 argument-hint: "[ruta del repositorio]"
 ---
 

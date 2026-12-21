@@ -40,7 +40,9 @@ Git ya lo protege siempre el hook de este plugin (`hooks/bloquear-git.js`). Los 
 12. **Registro de llamadas** ([esquema](plantillas/registro_de_llamadas.schema.json)), solo si el proyecto usa un modelo: coste, duración, caché y resultado por llamada, con los importes que informa el proveedor y sin datos de clientes.
 13. **Aprobación humana** ([plantilla](plantillas/aprobacion_humana.py) y [prueba](plantillas/test_aprobacion_humana.py)), solo si el agente del proyecto puede cambiar algo (enviar, borrar, pagar, escribir): propone, una persona aprueba la huella de esa acción con esos parámetros y solo entonces se ejecuta, una vez y antes de que caduque. Mientras no exista, el agente tiene solo herramientas de lectura o la única ya validada.
 14. **Registro de llamadas en código** ([plantilla](plantillas/registro_de_llamadas.py) y [prueba](plantillas/test_registro_de_llamadas.py)): escribe una línea por llamada con el esquema del paso 12 y rechaza cualquier campo que no admita, incluidos nombres y teléfonos.
-15. **MCP del proyecto** (opcional): `.mcp.json` con los servidores que deben ser iguales en casa y en la oficina (por ejemplo, Chrome DevTools). Sin claves: van en variables de entorno.
+15. **Acciones sensibles** ([ejemplo](plantillas/config.json)), solo si la persona lo quiere: añade `acciones_sensibles` a `.guardrails/config.json` sin quitar lo que ya tenga. Desde entonces el hook del plugin bloquea esas acciones hasta que la persona escribe `aprobar HUELLA` en el chat. Empieza por pocas reglas, las que no tienen vuelta atrás: pedir permiso para todo acostumbra a decir que sí sin leer. Enseña la lista y espera su aprobación antes de escribirla.
+16. **`.gitignore`:** añade `.guardrails/eventos.jsonl` y `.guardrails/aprobaciones/`, que son de cada ordenador. El resto de `.guardrails/` se versiona.
+17. **MCP del proyecto** (opcional): `.mcp.json` con los servidores que deben ser iguales en casa y en la oficina (por ejemplo, Chrome DevTools). Sin claves: van en variables de entorno.
 
 ## Comprobar que funciona
 

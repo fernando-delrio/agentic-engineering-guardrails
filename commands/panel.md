@@ -5,7 +5,7 @@ argument-hint: "[ruta del repositorio] [--puerto 8765]"
 
 # /panel — ver de un vistazo quién entra y quién sale
 
-Los hooks del plugin apuntan cada entrada y salida de un subagente, cada llamada a una herramienta y cada `git add`, `commit` o `push` bloqueado en `.guardrails/eventos.jsonl`. Este comando los enseña en una página. Argumentos: $ARGUMENTS
+Los hooks del plugin apuntan en `.guardrails/eventos.jsonl` quién entra y sale, qué herramienta usa, qué se bloquea y qué aprobaciones se piden, se dan y se gastan. Este comando los enseña en una página. Argumentos: $ARGUMENTS
 
 ## Qué hacer
 
@@ -13,12 +13,12 @@ Los hooks del plugin apuntan cada entrada y salida de un subagente, cada llamada
    ```bash
    python "${CLAUDE_PLUGIN_ROOT}/scripts/panel.py" $ARGUMENTS
    ```
-   Si `CLAUDE_PLUGIN_ROOT` no está definida, usa `scripts/panel.py` dentro de la carpeta del plugin o la copia de `.guardrails/`.
+   Si `CLAUDE_PLUGIN_ROOT` no está definida, usa `scripts/panel.py` dentro de la carpeta del plugin.
 2. Lee la primera línea que imprime y dale a la persona la dirección, que es `http://127.0.0.1:8765` salvo que se haya pedido otro puerto.
 3. Explica qué ve:
    - **Dentro ahora:** el agente principal y los subagentes que han entrado y no han salido, con su tiempo y cuántas llamadas y bloqueos llevan.
    - **Línea de tiempo:** una barra por agente en los últimos 30 minutos. Verde, dentro; azul, el principal; gris, ya salió; ámbar, sin señal de salida desde hace más de media hora.
-   - **Registro:** entradas, salidas y bloqueos. Las llamadas a herramientas están ocultas hasta que se marque la casilla.
+   - **Registro:** entradas, salidas, bloqueos, aprobaciones y comprobaciones. Las llamadas a herramientas están ocultas hasta que se marque la casilla.
 4. Cuando la persona termine, para el servidor que lanzaste, solo ese.
 
 ## Qué no hace

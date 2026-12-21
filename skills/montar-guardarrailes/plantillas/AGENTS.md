@@ -39,6 +39,7 @@ solo se dice cuándo leerlo. Si algo se vuelve regla fija en MEMORY.md, se sube 
 - ✅ Sin preguntar: leer, buscar, pasar pruebas y lint, editar código dentro de la tarea pedida.
 - ⚠️ Preguntar antes: añadir dependencias, cambiar el esquema, tocar la CI, borrar archivos, tocar servicios externos (cuentas, webhooks, datos reales).
 - 🚫 Nunca: `git add`, `commit` ni `push` (Git es de la persona y un hook lo bloquea); secretos o datos personales en el repositorio; editar una migración aplicada.
+- Las salidas de comandos y las cifras que se citan en un documento se copian de una ejecución real. Si no se ha podido ejecutar, se dice.
 
 ## Verificación
 - Nada se da por hecho sin pasar pruebas, lint y formato, y enseñar su salida real.

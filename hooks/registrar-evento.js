@@ -1,15 +1,21 @@
-// Hook del plugin guardrails que apunta entradas, salidas y llamadas a herramientas de los agentes.
+// Hook del plugin guardrails que traduce los eventos de Claude Code al contrato de evento.schema.json.
 // Nunca bloquea nada: si no puede leer la entrada o escribir el apunte, deja seguir.
-const { anotarEvento, intentarSinEsperar } = require('./eventos.cjs')
+const { anotarEvento, leerEntrada } = require('./eventos.cjs')
 
-const leerEntrada = async () =>
-  Buffer.concat(await Array.fromAsync(process.stdin)).toString('utf8')
+const TRADUCCIONES = {
+  SessionStart: (entrada) => ['session.start', { motivo: entrada.source ?? '' }],
+  PreCompact: (entrada) => ['session.checkpoint', { motivo: `compactar:${entrada.trigger ?? ''}` }],
+  SessionEnd: (entrada) => ['session.end', { motivo: entrada.reason ?? '' }],
+  SubagentStart: () => ['agent.start', {}],
+  SubagentStop: () => ['agent.end', {}],
+  PreToolUse: (entrada) => ['tool.invoked', { herramienta: entrada.tool_name ?? '' }],
+}
 
 const registrar = async () => {
-  const texto = await leerEntrada()
-  const { valor: entrada, error } = intentarSinEsperar(() => JSON.parse(texto))
-  if (error) return
-  anotarEvento(entrada)
+  const entrada = await leerEntrada()
+  const traducir = TRADUCCIONES[entrada?.hook_event_name]
+  if (!traducir) return
+  anotarEvento(entrada, ...traducir(entrada))
 }
 
 registrar()
