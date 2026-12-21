@@ -1,0 +1,34 @@
+# Estudio de futuro del plugin (21/12/2026)
+
+Qué se le puede añadir a `guardrails` después de la 0.3.0, ordenado por lo que más reduce el riesgo real. Cada idea dice qué problema resuelve, cuánto cuesta y qué lo bloquea. Ninguna está hecha.
+
+## Lo que ya se sabe que falta
+
+La 0.3.0 comprueba que cada fallo aprendido **cita una prueba que existe**. No comprueba que **esa prueba falle si el fallo vuelve**. Es el hueco más serio: un fallo puede figurar como cubierto con una prueba que nunca lo habría detectado.
+
+## Ideas, de más a menos urgente
+
+| # | Idea | Problema que resuelve | Coste | Bloqueo |
+|---|---|---|---|---|
+| 1 | **Comprobación que se ejecuta.** `/guardrails:auditar --ejecutar` corre cada prueba citada y exige que pase. Segundo nivel, opcional: un campo `Rompe:` con el cambio mínimo que reintroduce el fallo; el auditor lo aplica en una copia temporal y exige que la prueba falle | Una comprobación citada que no protege nada | Medio: el primer nivel es pequeño; el segundo necesita aplicar un parche en una copia y volver | Ninguno técnico. Necesita decidir el formato de `Rompe:` |
+| 2 | **Historial y tendencia.** `auditar --json` guarda una línea por ejecución en `.guardrails/historial.jsonl` y `/guardrails:cierre` enseña si mejora o empeora | Hoy cada auditoría es una foto; no se ve si la cobertura de fallos sube | Bajo | Ninguno |
+| 3 | **El auditor en la CI.** Un paso de la plantilla de CI que ejecuta el script (solo biblioteca estándar) y falla si hay fallos | La medición solo corre si alguien se acuerda | Bajo | El script tiene que viajar con el proyecto o descargarse por versión |
+| 4 | **`/guardrails:fallo`.** Un comando que crea la entrada de `ERRORES_APRENDIDOS.md` obligando a rellenar `Comprobación:` antes de cerrar | Hoy la entrada se escribe a mano y el campo se olvida | Bajo | Ninguno |
+| 5 | **Auditar varios repositorios a la vez** (`auditar --todos`): la tienda, el plugin y los proyectos nuevos en una sola tabla | Con más de un proyecto, la deriva se ve en uno y no en los otros | Bajo | Ninguno |
+| 6 | **Evals con juez de modelo opcional**, con tope de gasto y resultados en el formato ya definido | Hay criterios que una búsqueda de frases no puede juzgar | Medio | Tarjeta y tope de gasto en el proveedor |
+| 7 | **Deriva entre el `CLAUDE.md` global y el del proyecto.** Aviso cuando el global repite reglas que ya cita el proyecto | La norma vive en tres sitios hoy | Bajo | El global es privado del usuario: el aviso solo lee |
+
+**Orden propuesto:** 4, 2 y 3 son baratas y se pueden hacer juntas en una 0.4.0. La 1 es la que más valor da y va en la 0.5.0 con su formato decidido. La 6 espera a la tarjeta.
+
+## Rattle: qué opino
+
+Rattle es un lenguaje de Anthropic parecido a Rust, con tipos dependientes, pensado para demostrar que el código cumple lo que se le exige. Se publicó el 17/12/2026 como **avance de investigación sin mantenimiento ni auditoría, no apto para producción** (según las noticias del lanzamiento; no lo he instalado ni leído su documentación).
+
+**No lo usaría para escribir el plugin.**
+- El auditor es un script de Python que lee archivos de texto. Su riesgo es el proceso (que una regla se quede atrás), no la seguridad de memoria ni la corrección a nivel de máquina, que es lo que Rattle demuestra.
+- Añadiría una cadena de herramientas que instalar en cada PC, cuando hoy basta con Python y Node, que ya están.
+- Anthropic desaconseja usarlo en producción y no promete mantenerlo.
+
+**Sí lo usaría como experimento aparte**, fuera del plugin y sin distribuirlo: escribir en Rattle la regla de `aprobacion_humana.py` («una acción solo se ejecuta si una persona la aprobó, y una sola vez») y la regla de aceptación de los evals («ningún crítico en rojo y la tasa no baja»), y ver si se pueden demostrar. Son funciones puras y pequeñas, justo el tipo de cosa que ese lenguaje promete. Dos o tres días como máximo. Valor: aprender cómo se verifica código de un agente, que encaja con la ruta de AI engineer (spec 039), y una historia concreta para el CV. Si el experimento sale bien, se vuelve a hablar.
+
+Fuentes: [AI Weekly](https://aiweekly.co/alerts/anthropic-releases-rattle-verified-rust-like-systems-language), [Runtime Wire](https://runtimewire.com/article/anthropic-makes-rust-like-rattle-public-as-an-unmaintained-research-preview), [Hackernoon](https://hackernoon.com/rattle-vs-rust-anthropics-new-programming-language-proves-code-correct-down-to-the-x86-bytes).

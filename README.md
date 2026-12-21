@@ -4,7 +4,7 @@ Guardarraíles para trabajar con agentes de IA (Claude Code, Codex…) sin perde
 
 Sale del *Curso de Desarrollo con IA* de BIG school (harness engineering, Spec-Driven Development, multiagentes) y de lo que se probó en `tools_equip` y `primer-equipo-ai`. La regla de oro del curso, que es también la de Fernando: **la IA ejecuta, pero el responsable del proyecto eres tú.**
 
-Versión actual: **0.3.0**. Los cambios, en [CHANGELOG.md](CHANGELOG.md).
+Versión actual: **0.3.0**. Los cambios, en [CHANGELOG.md](CHANGELOG.md); lo que podría venir después, en [ESTUDIO_DE_FUTURO.md](ESTUDIO_DE_FUTURO.md).
 
 Va junto a [fernando-stack](https://github.com/fernando-delrio/fernando-stack): ese plugin dice **cómo se escribe el código**; este, **cómo se trabaja con los agentes**.
 
