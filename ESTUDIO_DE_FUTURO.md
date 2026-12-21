@@ -1,6 +1,6 @@
 # Estudio de futuro del plugin (21/12/2026)
 
-Qué se le puede añadir a `guardrails` después de la 0.3.0, ordenado por lo que más reduce el riesgo real. Cada idea dice qué problema resuelve, cuánto cuesta y qué lo bloquea. Ninguna está hecha.
+Qué se le puede añadir a `guardrails` después de la 0.3.0, ordenado por lo que más reduce el riesgo real. Cada idea dice qué problema resuelve, cuánto cuesta y qué lo bloquea. Las ideas 1 a 4 ya están hechas (la 2, la 3 y la 4 en la 0.4.0; la 1 en la 0.5.0); el resto sigue sin hacer.
 
 ## Lo que ya se sabe que falta
 
@@ -10,7 +10,7 @@ La 0.3.0 comprueba que cada fallo aprendido **cita una prueba que existe**. No c
 
 | # | Idea | Problema que resuelve | Coste | Bloqueo |
 |---|---|---|---|---|
-| 1 | **Comprobación que se ejecuta.** `/guardrails:auditar --ejecutar` corre cada prueba citada y exige que pase. Segundo nivel, opcional: un campo `Rompe:` con el cambio mínimo que reintroduce el fallo; el auditor lo aplica en una copia temporal y exige que la prueba falle | Una comprobación citada que no protege nada | Medio: el primer nivel es pequeño; el segundo necesita aplicar un parche en una copia y volver | Ninguno técnico. Necesita decidir el formato de `Rompe:` |
+| 1 | **Comprobación que se ejecuta.** *(Hecha en 0.5.0.)* `/guardrails:comprobar` corre cada prueba citada y exige que pase. Segundo nivel, con `--romper`: un campo `Rompe:` con el cambio mínimo que reintroduce el fallo; se aplica sobre el archivo real, se exige que la prueba falle y se restaura siempre al terminar | Una comprobación citada que no protege nada | Hecho. Queda por usar: ninguna entrada de la tienda lleva todavía `Rompe:` | Ninguno técnico. Para `--romper` hace falta un árbol limpio y nadie más editando |
 | 2 | **Historial y tendencia.** `auditar --json` guarda una línea por ejecución en `.guardrails/historial.jsonl` y `/guardrails:cierre` enseña si mejora o empeora | Hoy cada auditoría es una foto; no se ve si la cobertura de fallos sube | Bajo | Ninguno |
 | 3 | **El auditor en la CI.** Un paso de la plantilla de CI que ejecuta el script (solo biblioteca estándar) y falla si hay fallos | La medición solo corre si alguien se acuerda | Bajo | El script tiene que viajar con el proyecto o descargarse por versión |
 | 4 | **`/guardrails:fallo`.** Un comando que crea la entrada de `ERRORES_APRENDIDOS.md` obligando a rellenar `Comprobación:` antes de cerrar | Hoy la entrada se escribe a mano y el campo se olvida | Bajo | Ninguno |
