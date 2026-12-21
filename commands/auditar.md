@@ -13,6 +13,7 @@ Solo lee. Sirve para saber, con cifras y sin fiarse de la sensación, si el proy
    ```bash
    python "${CLAUDE_PLUGIN_ROOT}/scripts/auditar.py" $ARGUMENTS
    ```
+   Con `--guardar` añade la medición a `.guardrails/historial.jsonl` y dice si mejora o empeora; con `--json` imprime los controles como JSON.
    Si `CLAUDE_PLUGIN_ROOT` no está definida, usa la ruta de `scripts/auditar.py` dentro de la carpeta del plugin.
 2. No corrijas nada por tu cuenta. Explica el informe.
 

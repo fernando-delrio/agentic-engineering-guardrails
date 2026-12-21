@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.4.0 — 21/12/2026
+
+Primeras tres ideas de `ESTUDIO_DE_FUTURO.md`, las baratas: que la medición corra sola, que se vea la tendencia y que un fallo no se cierre sin comprobación.
+
+- **`/guardrails:fallo`:** escribe la entrada de `ERRORES_APRENDIDOS.md` y no la da por cerrada hasta que `Comprobación:` esté rellena, con la prueba vista fallar sin el arreglo.
+- **Historial y tendencia:** `auditar.py --guardar` añade una línea a `.guardrails/historial.jsonl` (fecha, cuentas y estado de cada control) y dice si mejora, empeora o sigue igual. `--json` imprime los controles como JSON. `/guardrails:cierre` lo usa.
+- **Auditoría en la CI:** plantilla `ci_auditoria.yml` y paso 7 de `montar-guardarrailes`: el script viaja con el proyecto (solo biblioteca estándar) y la CI falla si un control falla.
+- Probado: 24 pruebas del auditor, 11 de las plantillas y `claude plugin validate`.
+
 ## 0.3.0 — 21/12/2026
 
 Cierra el estudio de la forma de trabajar: el arnés ya no solo se monta, también se mide y cubre lo que hace falta cuando hay un modelo.

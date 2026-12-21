@@ -23,7 +23,7 @@ Fernando se va de este ordenador. **Lo que no esté en GitHub no estará en el o
 5. **Revisa que no se suba nada que no debe:** ni `.env`, ni credenciales, ni datos personales, ni archivos grandes generados.
 6. **Cada fallo de hoy, una comprobación:** si en la sesión se arregló un fallo real, apúntalo en `ERRORES_APRENDIDOS.md` con su campo `Comprobación:` (la prueba, regla o paso de CI que impide que vuelva; si aún no existe, `pendiente`; si no se puede, `no automatizable — <motivo>`). Un fallo arreglado sin comprobación se da por abierto.
 7. **Puerta de comprensión:** antes de dar el trabajo por aceptado, Fernando debe poder (a) leer el diff entero, (b) contarlo en dos frases sin abrir el chat y (c) decir qué prueba fallaría si estuviera mal. Si no puede, se simplifica o se descarta lo que no entiende.
-8. **Mide:** ejecuta `/guardrails:auditar` y di si ha empeorado algún control respecto a la última vez.
+8. **Mide:** ejecuta `/guardrails:auditar` con `--guardar` y di si ha empeorado algún control respecto a la última medición guardada en `.guardrails/historial.jsonl`.
 
 ## Qué responder
 

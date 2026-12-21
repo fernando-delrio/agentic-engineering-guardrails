@@ -161,5 +161,38 @@ class PruebasDeReglasRepetidasYResultados(unittest.TestCase):
         self.assertEqual(_estado(auditar.auditar(self.raiz), "Resultados de evals"), auditar.FALLO)
 
 
+class PruebasDelHistorial(unittest.TestCase):
+    def setUp(self):
+        self.carpeta = tempfile.TemporaryDirectory()
+        self.raiz = Path(self.carpeta.name)
+        _repositorio_sano(self.raiz)
+
+    def tearDown(self):
+        self.carpeta.cleanup()
+
+    def test_guardar_añade_una_linea_por_medicion_con_las_cuentas(self):
+        controles = auditar.auditar(self.raiz)
+        auditar.guardar_historial(self.raiz, controles, "2027-01-04")
+        auditar.guardar_historial(self.raiz, controles, "2027-01-05")
+        historial = auditar.leer_historial(self.raiz)
+        self.assertEqual([linea["fecha"] for linea in historial], ["2027-01-04", "2027-01-05"])
+        self.assertEqual(historial[0]["cuentas"]["fallo"], 0)
+
+    def test_sin_historial_la_primera_medicion_es_la_linea_base(self):
+        self.assertEqual(auditar.leer_historial(self.raiz), [])
+        self.assertIn("línea base", auditar.describir_tendencia(None, {"fecha": "x", "cuentas": {}}))
+
+    def test_la_tendencia_dice_si_mejora_empeora_o_sigue_igual(self):
+        antes = {"fecha": "2027-01-04", "cuentas": {"fallo": 1, "aviso": 2}}
+        self.assertIn("Mejora", auditar.describir_tendencia(antes, {"fecha": "y", "cuentas": {"fallo": 0, "aviso": 2}}))
+        self.assertIn("Empeora", auditar.describir_tendencia(antes, {"fecha": "y", "cuentas": {"fallo": 2, "aviso": 2}}))
+        self.assertIn("Sin cambios", auditar.describir_tendencia(antes, {"fecha": "y", "cuentas": {"fallo": 1, "aviso": 2}}))
+
+    def test_main_con_guardar_crea_el_historial_y_con_json_no_imprime_el_informe(self):
+        codigo = auditar.main([str(self.raiz), "--guardar"])
+        self.assertEqual(codigo, 0)
+        self.assertTrue((self.raiz / ".guardrails" / "historial.jsonl").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

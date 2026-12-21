@@ -1,0 +1,21 @@
+# Plantilla del plugin guardrails: copiar en .github/workflows/auditoria.yml
+# Antes, copiar scripts/auditar.py del plugin a scripts/auditar_arnes.py del proyecto (solo biblioteca estándar).
+# Falla si algún control falla; los avisos no hacen fallar. Para actualizarlo, volver a copiar el script
+# cuando suba la versión del plugin y anotar la versión en la primera línea del archivo copiado.
+name: Auditoría del arnés
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  auditar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Auditar el arnés
+        run: python scripts/auditar_arnes.py .

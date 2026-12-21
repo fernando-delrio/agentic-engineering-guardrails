@@ -1,13 +1,16 @@
 """Audita un repositorio contra el arnés de guardarraíles. Solo biblioteca estándar.
 
-Uso: python auditar.py [ruta_del_repositorio]
+Uso: python auditar.py [ruta_del_repositorio] [--json] [--guardar]
 Salida: un informe y el código 0 sin fallos o 1 si algún control falla. Los avisos no hacen fallar.
+--json imprime los controles como JSON. --guardar añade una línea a .guardrails/historial.jsonl y dice si mejora o empeora.
 """
 
+import argparse
 import difflib
 import json
 import re
 import sys
+from datetime import date
 from pathlib import Path
 from typing import NamedTuple
 
@@ -34,6 +37,8 @@ PALABRAS_DE_UNA_NORMA = ("estilo", "norma")
 UMBRAL_DE_REGLA_REPETIDA = 0.7
 MIN_CARACTERES_DE_VINETA = 40
 ADORNOS_DE_MARKDOWN = re.compile(r"[`*]")
+HISTORIAL = Path(".guardrails") / "historial.jsonl"
+ESTADOS = (OK, AVISO, FALLO, NO_APLICA)
 PATRONES_DE_RESULTADOS = ("evals/resultados/*.json", "docs/evals/resultados/*.json", "docs/*/resultados/*.json")
 
 
@@ -258,10 +263,60 @@ def imprimir_informe(controles):
     print(f"\n{len(fallos)} fallos, {sum(c.estado == AVISO for c in controles)} avisos.")
 
 
+def contar_estados(controles):
+    return {estado: sum(control.estado == estado for control in controles) for estado in ESTADOS}
+
+
+def guardar_historial(raiz, controles, fecha):
+    ruta = raiz / HISTORIAL
+    ruta.parent.mkdir(exist_ok=True)
+    linea = {"fecha": fecha, "cuentas": contar_estados(controles), "controles": {c.nombre: c.estado for c in controles}}
+    with ruta.open("a", encoding="utf-8") as archivo:
+        archivo.write(json.dumps(linea, ensure_ascii=False) + "\n")
+
+
+def leer_historial(raiz):
+    ruta = raiz / HISTORIAL
+    if not ruta.exists():
+        return []
+    return [json.loads(linea) for linea in ruta.read_text(encoding="utf-8").splitlines() if linea.strip()]
+
+
+def _diferencia(anterior, actual, estado):
+    return actual["cuentas"].get(estado, 0) - anterior["cuentas"].get(estado, 0)
+
+
+def describir_tendencia(anterior, actual):
+    if anterior is None:
+        return "Primera medición guardada: sirve de línea base."
+    fallos, avisos = _diferencia(anterior, actual, FALLO), _diferencia(anterior, actual, AVISO)
+    if fallos > 0:
+        return f"Empeora: {fallos} fallo(s) más que el {anterior['fecha']}."
+    if fallos < 0 or avisos < 0:
+        return f"Mejora respecto al {anterior['fecha']}: fallos {fallos:+d}, avisos {avisos:+d}."
+    return f"Sin cambios respecto al {anterior['fecha']}." if avisos == 0 else f"Más avisos que el {anterior['fecha']}: {avisos:+d}."
+
+
+def leer_argumentos(argumentos):
+    lector = argparse.ArgumentParser()
+    lector.add_argument("ruta", nargs="?", default=".")
+    lector.add_argument("--json", action="store_true", dest="como_json")
+    lector.add_argument("--guardar", action="store_true")
+    return lector.parse_args(argumentos)
+
+
 def main(argumentos):
-    raiz = Path(*(argumentos[:1] or ["."])).resolve()
+    opciones = leer_argumentos(argumentos)
+    raiz = Path(opciones.ruta).resolve()
     controles = auditar(raiz)
-    imprimir_informe(controles)
+    if opciones.como_json:
+        print(json.dumps([control._asdict() for control in controles], ensure_ascii=False, indent=2))
+    if not opciones.como_json:
+        imprimir_informe(controles)
+    if opciones.guardar:
+        anteriores = leer_historial(raiz)
+        guardar_historial(raiz, controles, date.today().isoformat())
+        print(describir_tendencia(anteriores[-1] if anteriores else None, leer_historial(raiz)[-1]))
     return int(any(control.estado == FALLO for control in controles))
 
 
