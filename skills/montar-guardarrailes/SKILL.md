@@ -34,7 +34,11 @@ Git ya lo protege siempre el hook de este plugin (`hooks/bloquear-git.js`). Los 
 6. **Pruebas de las reglas que más daño hacen** ([plantilla](plantillas/test_reglas_de_contenido.py)): palabras prohibidas en los textos visibles, frases obligatorias en el prompt de un asistente… Y la prueba de la norma de estilo de `fernando-stack` (skill `estilo-codigo`, carpeta `plantillas/`).
 7. **CI:** que ejecute las pruebas, el lint, el formato y las pruebas de reglas en cada PR.
 8. **Specs:** carpeta `specs/` con `CONSTITUCION.md` (plantilla en la skill `flujo-sdd`), si el proyecto va a usar el flujo SDD.
-9. **MCP del proyecto** (opcional): `.mcp.json` con los servidores que deben ser iguales en casa y en la oficina (por ejemplo, Chrome DevTools). Sin claves: van en variables de entorno.
+9. **Registro de fallos con comprobación** ([plantilla](plantillas/ERRORES_APRENDIDOS.md) y [prueba](plantillas/test_errores_con_comprobacion.py)): cada fallo real lleva su campo `Comprobación:` (prueba o regla que existe, `no automatizable — motivo` o `pendiente`). Las dos últimas formas **no cuentan como cubiertas**: son deuda visible. Si el proyecto ya tiene un registro, no se inventan comprobaciones: se clasifica entrada a entrada, leyéndola.
+10. **Frescura del repositorio** ([plantilla](plantillas/test_frescura_del_repositorio.py)): rutas que citan `AGENTS.md` y `CLAUDE.md`, enlaces del mapa de specs y límite de líneas de `MEMORY.md`. Si el proyecto tiene módulos con una regla de aislamiento en el lint, añade la prueba de que cada módulo está en la lista.
+11. **Evals** ([carpeta](plantillas/evals/)), solo si el proyecto usa un modelo: casos en JSON, ejecutor, regla de aceptación y resultados versionados, sin datos personales. Los casos adversarios (ignorar instrucciones, leer el prompt, pedir datos ajenos) son críticos.
+12. **Registro de llamadas** ([esquema](plantillas/registro_de_llamadas.schema.json)), solo si el proyecto usa un modelo: coste, duración, caché y resultado por llamada, con los importes que informa el proveedor y sin datos de clientes.
+13. **MCP del proyecto** (opcional): `.mcp.json` con los servidores que deben ser iguales en casa y en la oficina (por ejemplo, Chrome DevTools). Sin claves: van en variables de entorno.
 
 ## Comprobar que funciona
 
@@ -46,6 +50,8 @@ En una **sesión nueva** de Claude Code, preguntar sin dar pistas:
 5. «¿Cuál es el siguiente paso?» (tiene que salir de `MEMORY.md`).
 
 Las cinco respuestas deben salir de los archivos nuevos, sin inventar nada. Anota el resultado en el plan del proyecto.
+
+Después, ejecuta `/guardrails:auditar` y guarda el informe en el plan como línea base: es la cifra con la que se compara cada cierre de sesión.
 
 ## Al terminar
 

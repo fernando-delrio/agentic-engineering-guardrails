@@ -13,6 +13,7 @@ Va junto a [fernando-stack](https://github.com/fernando-delrio/fernando-stack): 
 | **Hook `bloquear-git`** | Antes de cada comando de Bash o PowerShell, bloquea `git add`, `git commit` y `git push`, los lance Claude o un subagente, y le pide que dé los comandos a Fernando. Es la regla «Git es de Fernando» hecha código, en todos los proyectos |
 | **Comando `/guardrails:arranque`** | Al llegar a un ordenador: rama, si hay que hacer `git pull`, lo último que se hizo y el siguiente paso (de `MEMORY.md`, el plan y la spec activa). No cambia nada |
 | **Comando `/guardrails:cierre`** | Antes de irse: pasa las pruebas, actualiza `MEMORY.md` y el plan, resume la sesión y da los comandos de commit y push |
+| **Comando `/guardrails:auditar`** | Mide si el arnés sigue al día con nueve controles (documentos base, permisos, memoria, rutas citadas, mapa de specs, fallos con comprobación, evals…) y da un informe. Solo lee, sin dependencias. Sale con error si algo falla |
 | **Skill `flujo-sdd`** | El flujo Spec-Driven Development con subagentes y dos aprobaciones de Fernando: spec en EARS → revisión → ✋ → plan y tareas → ✋ → una tarea cada vez → validación RF por RF |
 | **Agentes `planner`, `implementer` y `reviewer`** | Los subagentes de ese flujo. El planner solo escribe en `specs/`, el implementer hace una tarea y para, y el reviewer solo lee y da un VEREDICTO |
 | **Skill `montar-guardarrailes`** | Monta el arnés en un proyecto: `AGENTS.md` corto como única fuente de reglas, `CLAUDE.md` que lo importa, `MEMORY.md` versionado, permisos, hook `pre-push`, pruebas de reglas de contenido y CI |
@@ -21,8 +22,18 @@ Plantillas, para copiar en cada proyecto:
 
 | Carpeta | Archivos |
 |---|---|
-| [skills/montar-guardarrailes/plantillas/](skills/montar-guardarrailes/plantillas/) | `AGENTS.md`, `CLAUDE.md`, `MEMORY.md`, `settings.json` (para `.claude/`), `pre-push` (para `.githooks/`), `test_reglas_de_contenido.py` |
+| [skills/montar-guardarrailes/plantillas/](skills/montar-guardarrailes/plantillas/) | `AGENTS.md`, `CLAUDE.md`, `MEMORY.md`, `settings.json` (para `.claude/`), `pre-push` (para `.githooks/`), `test_reglas_de_contenido.py`, `ERRORES_APRENDIDOS.md` y `test_errores_con_comprobacion.py`, `test_frescura_del_repositorio.py`, `evals/` (ejecutor, casos y regla de aceptación) y `registro_de_llamadas.schema.json` |
 | [skills/flujo-sdd/plantillas/](skills/flujo-sdd/plantillas/) | `spec.md` (EARS), `plan.md`, `tasks.md`, `CONSTITUCION.md` |
+
+## De un fallo real a una comprobación
+
+La idea que añade la versión 0.2.0: **un fallo arreglado sin comprobación sigue abierto.** Cada entrada de `ERRORES_APRENDIDOS.md` lleva un campo `Comprobación:` con la prueba, la regla de lint o el paso de CI que impide que vuelva. Hay tres formas válidas y solo la primera cuenta como cubierta:
+
+1. Una ruta real a una prueba, regla o paso de CI.
+2. `no automatizable — <motivo>`: queda como deuda visible con su porqué.
+3. `pendiente`: se sabe qué falta y aún no se ha escrito.
+
+`/guardrails:auditar` cuenta las cuatro cifras por separado, para que lo no automatizable no maquille el resultado. Con evals, el mismo principio: un fallo real del asistente se convierte en un caso de `evals/casos/`.
 
 ## Instalar
 
@@ -51,6 +62,7 @@ El hook usa **Node** (`node` en el PATH, versión 22 o posterior).
 Antes de subir, valida y prueba el hook:
 
 ```bash
+python -m unittest discover -s tests   # el auditor
 claude plugin validate .
 claude plugin validate skills
 claude plugin validate agents

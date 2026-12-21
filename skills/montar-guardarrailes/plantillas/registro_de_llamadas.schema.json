@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Registro de una llamada a un modelo",
+  "description": "Una fila por llamada. Sin datos personales: ni nombres, ni teléfonos, ni el texto de la conversación. Los importes son los que informa el proveedor, no calculados.",
+  "type": "object",
+  "required": ["llamada_id", "fecha", "version_de_prompt", "modelo", "resultado", "duracion_ms"],
+  "properties": {
+    "llamada_id": { "type": "string", "description": "Identificador opaco de la llamada" },
+    "fecha": { "type": "string", "format": "date-time" },
+    "version_de_prompt": { "type": "string" },
+    "modelo": { "type": "string" },
+    "herramienta": { "type": ["string", "null"], "description": "Herramienta que usó el modelo, si usó alguna" },
+    "resultado": { "enum": ["ok", "error", "rechazada", "pendiente_de_aprobacion"] },
+    "duracion_ms": { "type": "integer", "minimum": 0 },
+    "tokens_entrada": { "type": ["integer", "null"], "minimum": 0 },
+    "tokens_salida": { "type": ["integer", "null"], "minimum": 0 },
+    "tokens_en_cache": { "type": ["integer", "null"], "minimum": 0 },
+    "coste": { "type": ["number", "null"], "minimum": 0, "description": "Importe que informa el proveedor" },
+    "moneda": { "type": ["string", "null"] },
+    "aprobada_por": { "type": ["string", "null"], "description": "Quién aprobó la acción propuesta, si hacía falta aprobación" }
+  },
+  "additionalProperties": false
+}

@@ -21,6 +21,9 @@ Fernando se va de este ordenador. **Lo que no esté en GitHub no estará en el o
    Lo que se haya convertido en regla fija se mueve a `AGENTS.md` y se quita de `MEMORY.md`.
 4. **Marca en el plan** lo hecho y lo comprobado hoy, con `[x]` y la fecha (DD/MM/AAAA). Si solo está programado y no probado, dilo en la línea.
 5. **Revisa que no se suba nada que no debe:** ni `.env`, ni credenciales, ni datos personales, ni archivos grandes generados.
+6. **Cada fallo de hoy, una comprobación:** si en la sesión se arregló un fallo real, apúntalo en `ERRORES_APRENDIDOS.md` con su campo `Comprobación:` (la prueba, regla o paso de CI que impide que vuelva; si aún no existe, `pendiente`; si no se puede, `no automatizable — <motivo>`). Un fallo arreglado sin comprobación se da por abierto.
+7. **Puerta de comprensión:** antes de dar el trabajo por aceptado, Fernando debe poder (a) leer el diff entero, (b) contarlo en dos frases sin abrir el chat y (c) decir qué prueba fallaría si estuviera mal. Si no puede, se simplifica o se descarta lo que no entiende.
+8. **Mide:** ejecuta `/guardrails:auditar` y di si ha empeorado algún control respecto a la última vez.
 
 ## Qué responder
 
