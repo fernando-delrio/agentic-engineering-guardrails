@@ -8,6 +8,7 @@ Primera versión de la idea 8 del estudio de futuro: una regla en `AGENTS.md` qu
 - Es una heurística: el escalón sale de lo que la regla cita, no de leer el código. Una regla vigilada por un hook o una regla `deny` que no se nombre aparece como prosa, y la palabra «sin» da falsos candidatos. Cruzarla con `.claude/settings.json` y con `ERRORES_APRENDIDOS.md` queda para la siguiente versión.
 - Probado: 15 pruebas nuevas (51 en total). Sobre la tienda: 36 reglas, 3 mecánicas, 18 documentadas y 15 solo prosa.
 - `ESTUDIO_DE_FUTURO.md`: ideas 8 (escalera), 9 (revisión de trazas) y 10 (experimentos sobre el arnés).
+- **`/guardrails:panel`** y `scripts/panel.py` + `scripts/panel.html`: una página local (solo `127.0.0.1`, solo lectura) que enseña quién está dentro, quién ha salido y qué se ha bloqueado, con tarjetas, línea de tiempo de 30 minutos y registro. La alimentan hooks nuevos (`SubagentStart`, `SubagentStop`, `SessionEnd` y una llamada por herramienta) que escriben en `.guardrails/eventos.jsonl` solo metadatos: agente, herramienta y hora. `bloquear-git` apunta además cada bloqueo, sin guardar el comando. Los hooks nuevos van en segundo plano y no bloquean nada. Probado con eventos de ejemplo en el navegador y con 17 pruebas nuevas (68 en total), incluidas las de los hooks con Node. Los hooks se cargan al reiniciar Claude Code; todavía no se ha visto con una sesión real.
 
 ## 0.5.0 — 21/12/2026
 

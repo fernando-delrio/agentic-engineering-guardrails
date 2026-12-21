@@ -1,5 +1,5 @@
 {
-  "description": "Git es de Fernando: bloquea git add, commit y push lanzados por cualquier agente.",
+  "description": "Git es de Fernando: bloquea git add, commit y push lanzados por cualquier agente. Además apunta qué agente entra, sale o es bloqueado para el panel.",
   "hooks": {
     "PreToolUse": [
       {
@@ -9,6 +9,52 @@
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/bloquear-git.js\"",
             "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/registrar-evento.js\"",
+            "timeout": 10,
+            "async": true
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/registrar-evento.js\"",
+            "timeout": 10,
+            "async": true
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/registrar-evento.js\"",
+            "timeout": 10,
+            "async": true
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/registrar-evento.js\"",
+            "timeout": 10,
+            "async": true
           }
         ]
       }

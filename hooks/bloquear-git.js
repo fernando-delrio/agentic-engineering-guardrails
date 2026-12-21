@@ -1,3 +1,5 @@
+const { anotarEvento } = require('./eventos.cjs')
+
 // Hook PreToolUse del plugin guardrails: Git es de Fernando.
 // Por qué un hook y no una frase en CLAUDE.md: una frase se puede olvidar o saltar; esto se
 // ejecuta antes de cada comando de Bash o PowerShell, lo lance Claude o cualquier subagente,
@@ -38,6 +40,7 @@ const revisarComando = async () => {
   if (error) return
   const coincidencia = comandoDe(entrada).match(ORDEN_DE_GIT_RESERVADA)
   if (!coincidencia) return
+  anotarEvento(entrada, { evento: 'Bloqueado', orden: coincidencia[1] })
   process.stderr.write(explicacion(coincidencia[1]) + '\n')
   process.exitCode = NO_EJECUTAR
 }

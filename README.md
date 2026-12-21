@@ -18,6 +18,7 @@ Va junto a [fernando-stack](https://github.com/fernando-delrio/fernando-stack): 
 | **Comando `/guardrails:auditar`** | Mide si el arnés sigue al día con **once controles** (documentos base, una sola fuente de reglas, memoria, permisos, pre-push, rutas citadas, mapa de specs, fallos con comprobación, evals, reglas repetidas y resultados de evals) y da un informe. Solo lee y no tiene dependencias. Sale con error si algo falla; los avisos no hacen fallar |
 | **Comando `/guardrails:comprobar`** | Ejecuta las pruebas que citan los fallos aprendidos y exige que pasen. Con `--romper` reintroduce el fallo (campo `Rompe:`) y exige que la prueba lo detecte: así se sabe que protege, no solo que existe |
 | **Comando `/guardrails:escalera`** | Dice en qué escalón está cada regla de `AGENTS.md`: mecánica (la vigila una prueba, un hook, la CI o un linter), documentada (solo remite a un documento) o prosa. Propone qué reglas subir a una comprobación y cuáles recortar. En desarrollo: es una heurística |
+| **Comando `/guardrails:panel`** | Abre en `127.0.0.1` una página que enseña en vivo qué agentes están dentro, cuáles han salido y qué se ha bloqueado, con una línea de tiempo por agente. Lo alimentan los hooks del plugin, que solo apuntan quién, qué herramienta y cuándo, nunca el comando. En desarrollo |
 | **Comando `/guardrails:fallo`** | Registra un fallo real en `ERRORES_APRENDIDOS.md` y no lo da por cerrado hasta que tenga su `Comprobación:`. Es la forma de que la capa de fallos a comprobaciones no dependa de acordarse |
 | **Skill `flujo-sdd`** | El flujo Spec-Driven Development con subagentes y dos aprobaciones de Fernando: spec en EARS → revisión → ✋ → plan y tareas → ✋ → una tarea cada vez → validación RF por RF |
 | **Agentes `planner`, `implementer` y `reviewer`** | Los subagentes de ese flujo. El planner solo escribe en `specs/`, el implementer hace una tarea y para, y el reviewer solo lee y da un VEREDICTO |
@@ -101,9 +102,9 @@ printf '%s' '{"tool_input":{"command":"git status"}}' | node hooks/bloquear-git.
 ```text
 .claude-plugin/        plugin.json y marketplace.json
 hooks/                 hooks.json y bloquear-git.js
-commands/              arranque.md, cierre.md, auditar.md, comprobar.md, escalera.md y fallo.md
+commands/              arranque.md, cierre.md, auditar.md, comprobar.md, escalera.md, panel.md y fallo.md
 agents/                planner.md, implementer.md y reviewer.md
-scripts/               auditar.py, comprobar.py y escalera.py (solo biblioteca estándar)
+scripts/               auditar.py, comprobar.py, escalera.py y panel.py (solo biblioteca estándar; el panel lleva su panel.html)
 tests/                 pruebas del auditor
 skills/
 ├── flujo-sdd/             SKILL.md + plantillas/

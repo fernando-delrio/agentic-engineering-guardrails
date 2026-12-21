@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel de agentes · guardrails</title>
+<style>
+  :root {
+    --fondo: #f6f5f1; --tarjeta: #ffffff; --texto: #1d1f23; --suave: #6b6f76; --linea: #e3e1da;
+    --dentro: #1f9d63; --salio: #8b8f97; --bloqueo: #d6402f; --principal: #2f6fdb; --aviso: #c98a14;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fondo: #15171a; --tarjeta: #1e2125; --texto: #eceef1; --suave: #9aa0a8; --linea: #30343a;
+      --dentro: #3ecf8e; --salio: #6d727a; --bloqueo: #ff6b5b; --principal: #6aa0ff; --aviso: #e6b04a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fondo); color: var(--texto); font: 15px/1.45 system-ui, "Segoe UI", sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 20px 48px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 22px; margin: 0; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--suave); margin: 28px 0 10px; }
+  .conexion { font-size: 13px; color: var(--suave); }
+  .conexion.caida { color: var(--bloqueo); }
+  .contadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 18px; }
+  .contador { background: var(--tarjeta); border: 1px solid var(--linea); border-radius: 12px; padding: 14px 16px; }
+  .contador b { display: block; font-size: 30px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .contador span { color: var(--suave); font-size: 13px; }
+  .contador.alerta b { color: var(--bloqueo); }
+  .tarjetas { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .agente { background: var(--tarjeta); border: 1px solid var(--linea); border-left: 4px solid var(--salio); border-radius: 12px; padding: 12px 14px; }
+  .agente.dentro { border-left-color: var(--dentro); }
+  .agente.activo { border-left-color: var(--principal); }
+  .agente.sin_salida { border-left-color: var(--aviso); }
+  .agente .nombre { font-weight: 600; word-break: break-word; }
+  .agente .detalle { color: var(--suave); font-size: 13px; margin-top: 4px; }
+  .punto { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--salio); margin-right: 8px; }
+  .dentro .punto { background: var(--dentro); animation: latido 1.4s ease-in-out infinite; }
+  .activo .punto { background: var(--principal); animation: latido 1.4s ease-in-out infinite; }
+  .sin_salida .punto { background: var(--aviso); }
+  @keyframes latido { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .45; transform: scale(1.35); } }
+  @media (prefers-reduced-motion: reduce) { .punto { animation: none !important; } }
+  .vacio { color: var(--suave); padding: 14px; border: 1px dashed var(--linea); border-radius: 12px; }
+  .lineas { background: var(--tarjeta); border: 1px solid var(--linea); border-radius: 12px; padding: 12px 14px; }
+  .carril { display: grid; grid-template-columns: 180px 1fr; align-items: center; gap: 10px; padding: 5px 0; }
+  .carril .etiqueta { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pista { position: relative; height: 16px; background: color-mix(in srgb, var(--linea) 55%, transparent); border-radius: 8px; }
+  .barra { position: absolute; top: 0; bottom: 0; border-radius: 8px; background: var(--salio); min-width: 6px; }
+  .barra.dentro { background: var(--dentro); }
+  .barra.activo, .barra.esperando { background: var(--principal); }
+  .barra.sin_salida { background: var(--aviso); }
+  .barra .marca { position: absolute; top: -3px; width: 3px; height: 22px; background: var(--bloqueo); border-radius: 2px; }
+  .escala { display: flex; justify-content: space-between; color: var(--suave); font-size: 12px; margin-left: 190px; }
+  .registro { background: var(--tarjeta); border: 1px solid var(--linea); border-radius: 12px; overflow: hidden; }
+  .fila { display: grid; grid-template-columns: 70px 28px 1fr; gap: 8px; padding: 7px 14px; border-bottom: 1px solid var(--linea); font-size: 14px; }
+  .fila:last-child { border-bottom: 0; }
+  .fila time { color: var(--suave); font-variant-numeric: tabular-nums; }
+  .fila.Bloqueado { background: color-mix(in srgb, var(--bloqueo) 10%, transparent); }
+  .opcion { font-size: 13px; color: var(--suave); display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+  footer { margin-top: 28px; color: var(--suave); font-size: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Panel de agentes</h1>
+    <span id="conexion" class="conexion">conectando…</span>
+  </header>
+
+  <div class="contadores" id="contadores"></div>
+
+  <h2>Dentro ahora</h2>
+  <div class="tarjetas" id="tarjetas"></div>
+
+  <h2>Línea de tiempo · últimos 30 minutos</h2>
+  <div class="lineas" id="lineas"></div>
+
+  <h2>Registro</h2>
+  <label class="opcion"><input type="checkbox" id="ver-herramientas"> Mostrar también cada llamada a una herramienta</label>
+  <div class="registro" id="registro"></div>
+
+  <footer>Solo se guardan metadatos (quién, qué herramienta, cuándo). Nunca el comando ni lo que devuelve. Datos en <code>.guardrails/eventos.jsonl</code>.</footer>
+</main>
+
+<script>
+const VENTANA_MS = 30 * 60 * 1000;
+const REFRESCO_MS = 1500;
+const PRINCIPAL = "principal";
+const ESTADOS = {
+  dentro: "dentro", activo: "trabajando", esperando: "esperando tu respuesta",
+  salio: "salió", sin_salida: "sin señal de salida",
+};
+const ICONOS = { SubagentStart: "→", SubagentStop: "←", Bloqueado: "⛔", PreToolUse: "·", SessionEnd: "■" };
+
+const el = (etiqueta, clase, texto) => {
+  const nodo = document.createElement(etiqueta);
+  if (clase) nodo.className = clase;
+  if (texto !== undefined) nodo.textContent = texto;
+  return nodo;
+};
+const nombreDe = (tramo) => (tramo.agente === PRINCIPAL ? "Claude (principal)" : tramo.agente);
+const hora = (ms) => new Date(ms).toLocaleTimeString("es-ES");
+const duracion = (ms) => {
+  const total = Math.max(0, Math.round(ms / 1000));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+};
+const reemplazar = (id, hijos) => document.getElementById(id).replaceChildren(...hijos);
+
+function pintarContadores(totales) {
+  const datos = [
+    ["Subagentes dentro", totales.dentro, ""], ["Entradas", totales.entradas, ""],
+    ["Salidas", totales.salidas, ""], ["Bloqueos", totales.bloqueos, totales.bloqueos ? "alerta" : ""],
+    ["Llamadas a herramientas", totales.herramientas, ""],
+  ];
+  reemplazar("contadores", datos.map(([etiqueta, valor, clase]) => {
+    const caja = el("div", `contador ${clase}`);
+    caja.append(el("b", "", valor), el("span", "", etiqueta));
+    return caja;
+  }));
+}
+
+function pintarTarjetas(estado) {
+  const visibles = estado.tramos.filter((t) => ["dentro", "activo", "esperando", "sin_salida"].includes(t.estado));
+  if (!visibles.length) return reemplazar("tarjetas", [el("div", "vacio", "Ningún agente dentro todavía. Aparecerán aquí cuando entren.")]);
+  reemplazar("tarjetas", visibles.map((t) => {
+    const tarjeta = el("div", `agente ${t.estado}`);
+    const titulo = el("div", "nombre");
+    titulo.append(el("span", "punto"), nombreDe(t));
+    const detalle = `${ESTADOS[t.estado]} · ${duracion(estado.ahora - t.inicio)} · ${t.herramientas} llamadas · ${t.bloqueos} bloqueos`;
+    tarjeta.append(titulo, el("div", "detalle", detalle));
+    return tarjeta;
+  }));
+}
+
+function pintarLineas(estado) {
+  const desde = estado.ahora - VENTANA_MS;
+  const visibles = estado.tramos.filter((t) => (t.fin ?? estado.ahora) >= desde);
+  if (!visibles.length) return reemplazar("lineas", [el("div", "vacio", "Sin actividad en los últimos 30 minutos.")]);
+  const carriles = visibles.map((t) => {
+    const carril = el("div", "carril");
+    const pista = el("div", "pista");
+    const inicio = Math.max(t.inicio, desde);
+    const fin = t.fin ?? estado.ahora;
+    const barra = el("div", `barra ${t.estado}`);
+    barra.style.left = `${((inicio - desde) / VENTANA_MS) * 100}%`;
+    barra.style.width = `${Math.max(((fin - inicio) / VENTANA_MS) * 100, 0.4)}%`;
+    barra.title = `${nombreDe(t)} · ${hora(t.inicio)}${t.fin ? " → " + hora(t.fin) : ""}`;
+    pista.append(barra);
+    carril.append(el("div", "etiqueta", nombreDe(t)), pista);
+    return carril;
+  });
+  const escala = el("div", "escala");
+  ["hace 30 min", "hace 15 min", "ahora"].forEach((texto) => escala.append(el("span", "", texto)));
+  reemplazar("lineas", [...carriles, escala]);
+}
+
+function textoDelEvento(evento) {
+  const quien = evento.agente === PRINCIPAL ? "Claude (principal)" : evento.agente;
+  if (evento.evento === "SubagentStart") return `Entra ${quien}`;
+  if (evento.evento === "SubagentStop") return `Sale ${quien}`;
+  if (evento.evento === "Bloqueado") return `Bloqueado git ${evento.orden || ""} a ${quien}`;
+  if (evento.evento === "SessionEnd") return "Termina la sesión";
+  return `${quien} usa ${evento.herramienta || "una herramienta"}`;
+}
+
+function pintarRegistro(estado) {
+  const verHerramientas = document.getElementById("ver-herramientas").checked;
+  const filas = estado.ultimos.filter((e) => verHerramientas || e.evento !== "PreToolUse").reverse();
+  if (!filas.length) return reemplazar("registro", [el("div", "vacio", "Sin eventos todavía. Lanza un agente y aparecerá aquí.")]);
+  reemplazar("registro", filas.map((evento) => {
+    const fila = el("div", `fila ${evento.evento}`);
+    fila.append(el("time", "", hora(evento.ts)), el("span", "", ICONOS[evento.evento] || "·"), el("span", "", textoDelEvento(evento)));
+    return fila;
+  }));
+}
+
+function marcarConexion(conectado) {
+  const nodo = document.getElementById("conexion");
+  nodo.textContent = conectado ? `actualizado ${hora(Date.now())}` : "sin conexión con el panel";
+  nodo.classList.toggle("caida", !conectado);
+}
+
+async function refrescar() {
+  try {
+    const respuesta = await fetch("/api/estado", { cache: "no-store" });
+    const estado = await respuesta.json();
+    pintarContadores(estado.totales);
+    pintarTarjetas(estado);
+    pintarLineas(estado);
+    pintarRegistro(estado);
+    marcarConexion(true);
+  } catch (fallo) {
+    marcarConexion(false);
+  }
+}
+
+document.getElementById("ver-herramientas").addEventListener("change", refrescar);
+refrescar();
+setInterval(refrescar, REFRESCO_MS);
+</script>
+</body>
+</html>
