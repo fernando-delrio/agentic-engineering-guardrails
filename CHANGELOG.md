@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.2.1 — 21/12/2026
+
+- **Una sola norma:** plantilla `test_una_sola_norma.py`. Falla si `AGENTS.md` repite viñetas de la norma de estilo en vez de citarla, con una lista de excepciones para reglas distintas que se parecen. Probada antes en la tienda: dio 4 reglas repetidas en el `AGENTS.md` anterior y 0 en el nuevo.
+- **`montar-guardarrailes`:** el paso 10 enlaza la plantilla.
+
 ## 0.2.0 — 21/12/2026
 
 Sale de aplicar el arnés al proyecto de la tienda y medirlo: de 33 fallos aprendidos, solo 11 nombraban una comprobación automática. Lo que faltaba era la capa que convierte cada fallo real en una comprobación.
