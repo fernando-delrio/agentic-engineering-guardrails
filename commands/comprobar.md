@@ -1,0 +1,36 @@
+---
+description: Ejecuta las pruebas que citan los fallos aprendidos y exige que pasen; con --romper reintroduce el fallo (campo Rompe) y exige que la prueba lo detecte.
+argument-hint: "[ruta del repositorio] [--romper]"
+---
+
+# /comprobar — que la comprobación de un fallo funcione de verdad
+
+`/guardrails:auditar` mira que la prueba citada **exista**. Este comando mira que **se ejecute y proteja**. Argumentos: $ARGUMENTS
+
+## Qué hacer
+
+1. Ejecuta el comprobador del plugin sobre el repositorio:
+   ```bash
+   python "${CLAUDE_PLUGIN_ROOT}/scripts/comprobar.py" $ARGUMENTS
+   ```
+   Si `CLAUDE_PLUGIN_ROOT` no está definida, usa `scripts/comprobar.py` dentro de la carpeta del plugin o la copia de `.guardrails/`.
+2. **Nivel 1 (siempre):** cada prueba citada en `Comprobación:` se ejecuta con la orden de `.guardrails/config.json` (clave `ejecutar`, por extensión). Tiene que pasar.
+3. **Nivel 2 (`--romper`):** para las entradas con campo `Rompe:`, el comprobador cambia el texto indicado, ejecuta la prueba y **la prueba tiene que fallar**. Restaura el archivo siempre. Úsalo con el árbol de trabajo guardado: no lo lances mientras editas ese archivo.
+4. No corrijas nada por tu cuenta. Explica el informe.
+
+## El campo `Rompe:`
+
+Una línea, con tres textos entre comillas inversas, justo después de `Comprobación:`:
+
+```markdown
+**Comprobación:** `tests/test_limitador.py::test_el_limite_bloquea`
+**Rompe:** en `app/limitador.py` cambiar `if intentos >= LIMITE:` por `if intentos >= 10**9:`
+```
+
+Es el cambio **mínimo** que reintroduce el fallo. Si el texto ya no existe, el comprobador lo marca `obsoleto`: hay que actualizarlo.
+
+## Qué responder
+
+- Cuántas pruebas se ejecutaron y pasan, y cuáles no son ejecutables (reglas de lint, pasos de CI o sin orden configurada).
+- Con `--romper`: cuántas entradas detectan el fallo, cuáles **no lo detectan** (la comprobación no protege nada) y cuáles no tienen `Rompe:`.
+- Lo más urgente, sin aplicarlo. Si la corrección cambia reglas del proyecto, pide aprobación antes.

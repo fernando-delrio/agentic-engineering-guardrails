@@ -1,5 +1,17 @@
 # Cambios
 
+## 0.5.0 — 21/12/2026
+
+La idea más valiosa del estudio de futuro: hasta ahora el auditor comprobaba que la prueba citada **existe**; ahora se puede comprobar que **se ejecuta y que protege**.
+
+- **`/guardrails:comprobar`** y `scripts/comprobar.py`. Nivel 1: ejecuta cada prueba citada en `Comprobación:` y exige que pase (las que no son pruebas, como reglas de lint o pasos de CI, se cuentan aparte como no ejecutables). Nivel 2, con `--romper`: las entradas con campo `Rompe:` se prueban reintroduciendo el fallo a propósito, y la prueba tiene que fallar. El archivo se restaura siempre.
+- **Campo `Rompe:`:** una línea con tres textos entre comillas inversas (`en archivo cambiar texto por texto roto`). Una prueba que pasa aunque el fallo vuelva queda marcada `no_detecta`; un texto que ya no existe, `obsoleto`; un formato mal escrito, `formato_invalido`.
+- **Órdenes configurables:** `.guardrails/config.json`, clave `ejecutar`, por extensión (`py`, `ts`) y con `{refs}`. Sin configuración solo se ejecuta Python con `pytest`.
+- Plantilla `ERRORES_APRENDIDOS.md` y comando `/guardrails:fallo` documentan `Rompe:`.
+- **Carpeta de ejecución por extensión:** `.guardrails/config.json`, clave `carpeta` (por ejemplo `frontend` para Vitest). Una orden con una ruta relativa al proyecto, como `.venv/Scripts/python.exe`, se resuelve desde su carpeta: en Windows, `subprocess` no lo hacía y rompía la primera ejecución real.
+- **README:** sección **Fuentes** con once fuentes comprobadas, qué principio se adoptó de cada una y en qué pieza vive. El curso de origen deja de presentarse como referencia.
+- Probado: 12 pruebas nuevas (36 en total con las del auditor), `claude plugin validate`, y en la tienda las 20 pruebas citadas se ejecutan y pasan.
+
 ## 0.4.0 — 21/12/2026
 
 Primeras tres ideas de `ESTUDIO_DE_FUTURO.md`, las baratas: que la medición corra sola, que se vea la tendencia y que un fallo no se cierre sin comprobación.

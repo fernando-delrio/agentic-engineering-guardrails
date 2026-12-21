@@ -14,7 +14,10 @@ Solo recoge fallos que ocurrieron de verdad. Cada entrada explica el arreglo, la
 🎓 **Concepto aprendido:** la regla que se puede aplicar a otros casos.
 
 **Comprobación:** `ruta/de/la/prueba.py::nombre_de_la_prueba`
+**Rompe:** en `ruta/del/codigo.py` cambiar `texto del arreglo` por `texto que reintroduce el fallo`
 ```
+
+`Rompe:` es opcional y es el nivel más fuerte: `/guardrails:comprobar --romper` cambia ese texto, ejecuta la prueba y exige que **falle**. Si la prueba pasa con el fallo reintroducido, no protege nada.
 
 El campo `Comprobación:` es obligatorio y solo admite tres formas:
 

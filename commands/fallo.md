@@ -20,7 +20,8 @@ Un fallo arreglado sin comprobación sigue abierto. Qué falló: $ARGUMENTS
    - rutas reales entre comillas inversas, con `archivo::prueba` si se quiere precisar;
    - `no automatizable — <motivo de al menos una frase>`;
    - `pendiente`, solo si se sabe qué prueba falta y todavía no está escrita.
-5. **Mide:** ejecuta `/guardrails:auditar` y di cuántos fallos hay ya con comprobación. `pendiente` y `no automatizable` no cuentan como cubiertos.
+5. **Añade `Rompe:` si se puede:** el cambio mínimo, en una línea, que reintroduce el fallo (`en `archivo` cambiar `texto` por `texto roto``). Así `/guardrails:comprobar --romper` demuestra que la prueba lo detecta.
+6. **Mide:** ejecuta `/guardrails:auditar` y di cuántos fallos hay ya con comprobación. `pendiente` y `no automatizable` no cuentan como cubiertos.
 
 ## Qué responder
 
