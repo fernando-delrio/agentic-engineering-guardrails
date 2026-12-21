@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.6.0 — 21/12/2026 (en desarrollo)
+
+Primera versión de la idea 8 del estudio de futuro: una regla en `AGENTS.md` que solo vive en texto depende de que alguien la lea; una con prueba, linter, hook o CI se cumple sola.
+
+- **`/guardrails:escalera`** y `scripts/escalera.py`. Clasifica cada regla en viñeta de `AGENTS.md` en **mecánica** (cita una prueba, un hook, la CI o un linter, o dice que otra herramienta la hace cumplir), **documentada** (solo remite a un documento) o **prosa** (no cita nada). Propone **subir** las reglas en prosa con una palabra absoluta («nunca», «siempre», «no», «solo») y **recortar** las mecánicas que siguen siendo largas. Es informativo: sale siempre con el código 0 y no cambia nada.
+- Es una heurística: el escalón sale de lo que la regla cita, no de leer el código. Una regla vigilada por un hook o una regla `deny` que no se nombre aparece como prosa, y la palabra «sin» da falsos candidatos. Cruzarla con `.claude/settings.json` y con `ERRORES_APRENDIDOS.md` queda para la siguiente versión.
+- Probado: 15 pruebas nuevas (51 en total). Sobre la tienda: 36 reglas, 3 mecánicas, 18 documentadas y 15 solo prosa.
+- `ESTUDIO_DE_FUTURO.md`: ideas 8 (escalera), 9 (revisión de trazas) y 10 (experimentos sobre el arnés).
+
 ## 0.5.0 — 21/12/2026
 
 La idea más valiosa del estudio de futuro: hasta ahora el auditor comprobaba que la prueba citada **existe**; ahora se puede comprobar que **se ejecuta y que protege**.

@@ -4,7 +4,7 @@ Guardarraíles para trabajar con agentes de IA (Claude Code, Codex…) sin perde
 
 Sale de lo que se probó trabajando en `tools_equip` y `primer-equipo-ai` y de las fuentes de abajo, contrastadas en diciembre de 2026. La regla de oro: **la IA ejecuta, pero el responsable del proyecto eres tú.**
 
-Versión actual: **0.5.0**. Los cambios, en [CHANGELOG.md](CHANGELOG.md); lo que podría venir después, en [ESTUDIO_DE_FUTURO.md](ESTUDIO_DE_FUTURO.md).
+Versión actual: **0.6.0**. Los cambios, en [CHANGELOG.md](CHANGELOG.md); lo que podría venir después, en [ESTUDIO_DE_FUTURO.md](ESTUDIO_DE_FUTURO.md).
 
 Va junto a [fernando-stack](https://github.com/fernando-delrio/fernando-stack): ese plugin dice **cómo se escribe el código**; este, **cómo se trabaja con los agentes**.
 
@@ -17,6 +17,7 @@ Va junto a [fernando-stack](https://github.com/fernando-delrio/fernando-stack): 
 | **Comando `/guardrails:cierre`** | Antes de irse: pasa las pruebas, actualiza `MEMORY.md` y el plan, resume la sesión y da los comandos de commit y push |
 | **Comando `/guardrails:auditar`** | Mide si el arnés sigue al día con **once controles** (documentos base, una sola fuente de reglas, memoria, permisos, pre-push, rutas citadas, mapa de specs, fallos con comprobación, evals, reglas repetidas y resultados de evals) y da un informe. Solo lee y no tiene dependencias. Sale con error si algo falla; los avisos no hacen fallar |
 | **Comando `/guardrails:comprobar`** | Ejecuta las pruebas que citan los fallos aprendidos y exige que pasen. Con `--romper` reintroduce el fallo (campo `Rompe:`) y exige que la prueba lo detecte: así se sabe que protege, no solo que existe |
+| **Comando `/guardrails:escalera`** | Dice en qué escalón está cada regla de `AGENTS.md`: mecánica (la vigila una prueba, un hook, la CI o un linter), documentada (solo remite a un documento) o prosa. Propone qué reglas subir a una comprobación y cuáles recortar. En desarrollo: es una heurística |
 | **Comando `/guardrails:fallo`** | Registra un fallo real en `ERRORES_APRENDIDOS.md` y no lo da por cerrado hasta que tenga su `Comprobación:`. Es la forma de que la capa de fallos a comprobaciones no dependa de acordarse |
 | **Skill `flujo-sdd`** | El flujo Spec-Driven Development con subagentes y dos aprobaciones de Fernando: spec en EARS → revisión → ✋ → plan y tareas → ✋ → una tarea cada vez → validación RF por RF |
 | **Agentes `planner`, `implementer` y `reviewer`** | Los subagentes de ese flujo. El planner solo escribe en `specs/`, el implementer hace una tarea y para, y el reviewer solo lee y da un VEREDICTO |
@@ -100,9 +101,9 @@ printf '%s' '{"tool_input":{"command":"git status"}}' | node hooks/bloquear-git.
 ```text
 .claude-plugin/        plugin.json y marketplace.json
 hooks/                 hooks.json y bloquear-git.js
-commands/              arranque.md, cierre.md, auditar.md, comprobar.md y fallo.md
+commands/              arranque.md, cierre.md, auditar.md, comprobar.md, escalera.md y fallo.md
 agents/                planner.md, implementer.md y reviewer.md
-scripts/               auditar.py y comprobar.py (solo biblioteca estándar)
+scripts/               auditar.py, comprobar.py y escalera.py (solo biblioteca estándar)
 tests/                 pruebas del auditor
 skills/
 ├── flujo-sdd/             SKILL.md + plantillas/
