@@ -9,7 +9,7 @@ La idea más valiosa del estudio de futuro: hasta ahora el auditor comprobaba qu
 - **Órdenes configurables:** `.guardrails/config.json`, clave `ejecutar`, por extensión (`py`, `ts`) y con `{refs}`. Sin configuración solo se ejecuta Python con `pytest`.
 - Plantilla `ERRORES_APRENDIDOS.md` y comando `/guardrails:fallo` documentan `Rompe:`.
 - **Carpeta de ejecución por extensión:** `.guardrails/config.json`, clave `carpeta` (por ejemplo `frontend` para Vitest). Una orden con una ruta relativa al proyecto, como `.venv/Scripts/python.exe`, se resuelve desde su carpeta: en Windows, `subprocess` no lo hacía y rompía la primera ejecución real.
-- **README:** sección **Fuentes** con once fuentes comprobadas, qué principio se adoptó de cada una y en qué pieza vive. El curso de origen deja de presentarse como referencia.
+- **README:** sección **Fuentes** con once fuentes, qué principio se adoptó de cada una y en qué pieza vive. Siete se contrastaron en texto completo el 21/12/2026 (documentación de los fabricantes, AGENTS.md, el artículo de Hamel Husain y Harness²); los cuatro libros de O'Reilly figuran como lectura del autor, porque sus fichas no se pueden leer con herramientas (403), con los artículos previos de Husain y Osmani como contraste. El curso de origen deja de presentarse como referencia.
 - Probado: 12 pruebas nuevas (36 en total con las del auditor), `claude plugin validate`, y en la tienda las 20 pruebas citadas se ejecutan y pasan.
 
 ## 0.4.0 — 21/12/2026
