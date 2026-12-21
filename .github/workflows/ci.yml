@@ -1,0 +1,69 @@
+name: Guardrails CI
+
+on:
+  push:
+    branches: [main, "feat/**", "fix/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: guardrails-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Tests and static validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "false"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Validate JSON manifests and hook configuration
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          files = sorted(Path(".").rglob("*.json"))
+          files = [p for p in files if ".git" not in p.parts]
+          for path in files:
+              json.loads(path.read_text(encoding="utf-8"))
+              print(f"OK {path}")
+          if not files:
+              raise SystemExit("No JSON files found")
+          PY
+
+      - name: Check JavaScript syntax
+        run: |
+          node --check hooks/bloquear-git.js
+          node --check hooks/registrar-evento.js
+          node --check hooks/eventos.cjs
+
+      - name: Verify Git safety hook
+        run: |
+          set +e
+          printf '%s' '{"tool_input":{"command":"git commit -m test"}}' | node hooks/bloquear-git.js
+          blocked=$?
+          printf '%s' '{"tool_input":{"command":"git status"}}' | node hooks/bloquear-git.js
+          allowed=$?
+          set -e
+          test "$blocked" -eq 2
+          test "$allowed" -eq 0
