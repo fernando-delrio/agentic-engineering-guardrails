@@ -95,6 +95,10 @@ class PruebasDeFallosConComprobacion(unittest.TestCase):
         registro = "## 01/01/2027 — Fallo\n\n**Comprobación:** `tests/test_fantasma.py`\n"
         self.assertEqual(self._estado_con(registro), auditar.FALLO)
 
+    def test_una_prueba_citada_con_un_nombre_que_ya_no_existe_falla(self):
+        registro = "## 01/01/2027 — Fallo\n\n**Comprobación:** `tests/test_uno.py::test_renombrada`\n"
+        self.assertEqual(self._estado_con(registro), auditar.FALLO)
+
     def test_no_automatizable_exige_un_motivo(self):
         sin_motivo = "## 01/01/2027 — Fallo\n\n**Comprobación:** no automatizable\n"
         self.assertEqual(self._estado_con(sin_motivo), auditar.FALLO)
@@ -106,6 +110,13 @@ class PruebasDeFallosConComprobacion(unittest.TestCase):
     def test_el_ejemplo_dentro_de_un_bloque_de_codigo_no_cuenta_como_entrada(self):
         plantilla = "```markdown\n## DD/MM/AAAA — Ejemplo\n\n**Comprobación:** `no/existe.py`\n```\n"
         self.assertEqual(self._estado_con(plantilla), auditar.OK)
+
+    def test_lo_que_no_parece_una_ruta_se_ignora_junto_a_la_prueba_real(self):
+        registro = (
+            "## 01/01/2027 — Fallo\n\n"
+            "**Comprobación:** `tests/test_uno.py` y la opción `--no-locale` con `NOMBRE_DE_CONSTANTE`\n"
+        )
+        self.assertEqual(self._estado_con(registro), auditar.OK)
 
     def test_una_entrada_pendiente_es_un_aviso_y_no_un_fallo(self):
         registro = "## 01/01/2027 — Fallo\n\n**Comprobación:** pendiente\n"

@@ -15,6 +15,7 @@ BLOQUE_DE_CODIGO = re.compile(r"```.*?```", re.DOTALL)
 ENTRADA_CON_FECHA = re.compile(r"\n(?=## \d{1,2}/\d{1,2}/\d{4})")
 TITULO_CON_FECHA = re.compile(r"## \d{1,2}/\d{1,2}/\d{4}")
 SEPARADOR_DE_PRUEBA = "::"
+EXTENSIONES_DE_ARCHIVO = re.compile(r"\.(py|ts|tsx|js|css|md|toml|json|yml|yaml|sh|txt|ini)$")
 NO_AUTOMATIZABLE = "no automatizable"
 PENDIENTE = "pendiente"
 MIN_CARACTERES_DE_MOTIVO = 8
@@ -45,16 +46,31 @@ def _es_valida_sin_ruta(valor):
     return len(valor[len(NO_AUTOMATIZABLE) :].strip(" -—:")) >= MIN_CARACTERES_DE_MOTIVO
 
 
-def _archivos_citados(valor):
-    return [r.split(SEPARADOR_DE_PRUEBA)[0] for r in REFERENCIA.findall(valor)]
+def _parece_una_ruta(referencia):
+    archivo = referencia.split(SEPARADOR_DE_PRUEBA)[0]
+    if " " in archivo:
+        return False
+    return "/" in archivo or bool(EXTENSIONES_DE_ARCHIVO.search(archivo))
 
 
-def _existen(archivos):
-    return bool(archivos) and all((RAIZ / archivo).exists() for archivo in archivos)
+def _referencias_a_archivos(valor):
+    return [r for r in REFERENCIA.findall(valor) if _parece_una_ruta(r)]
+
+
+def _existe(referencia):
+    archivo, _, prueba = referencia.partition(SEPARADOR_DE_PRUEBA)
+    ruta = RAIZ / archivo
+    if not ruta.exists():
+        return False
+    return not prueba or prueba in ruta.read_text(encoding="utf-8")
+
+
+def _existen(referencias):
+    return bool(referencias) and all(_existe(referencia) for referencia in referencias)
 
 
 def _es_valida(valor):
-    return _es_valida_sin_ruta(valor) or _existen(_archivos_citados(valor))
+    return _es_valida_sin_ruta(valor) or _existen(_referencias_a_archivos(valor))
 
 
 def test_cada_fallo_aprendido_tiene_el_campo_de_comprobacion():
