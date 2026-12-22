@@ -4,7 +4,14 @@
 
 **Un fallo arreglado sin comprobación sigue abierto.** Este plugin de Claude Code convierte los fallos reales de un proyecto en comprobaciones que se ejecutan, y demuestra que saltan si el fallo vuelve. La IA ejecuta; las decisiones son de una persona.
 
-*A Claude Code plugin that turns real project failures into executable checks, proves each check catches the failure when it comes back, and keeps humans in charge of every decision. Docs in Spanish.*
+> **In English.** A Claude Code plugin that keeps humans in charge of AI coding agents and turns every agent mistake into a test.
+> - **Blocks** `git add`, `commit` and `push` for the agent and its subagents, with a test suite of known bypasses.
+> - **Approves an action, not a tool:** a sensitive call waits for `aprobar <fingerprint>` in the chat, valid once, for 15 minutes, for that exact call.
+> - **Turns failures into checks** and proves each check fails when the failure comes back.
+> - **Measures itself:** 13 trap tasks run three times each; the last run scored 39/39, and removing the approval hook dropped its cases to 0/3.
+> - **Tracks sessions:** tokens per model and Claude Code's cost estimate, in a local dashboard and at the end of each session.
+>
+> Not a sandbox. Docs in Spanish; [contributions](CONTRIBUTING.md) welcome in either language.
 
 - **Bloquea:** un hook impide que un agente haga `git add`, `commit` o `push`, con una suite de las formas conocidas de esquivarlo.
 - **Pide permiso para una acción, no para una herramienta:** lo que marques como sensible espera a que escribas `aprobar HUELLA`. Vale una vez, 15 minutos y solo para esa llamada exacta.
@@ -157,7 +164,7 @@ Probado de verdad solo en Claude Code. Para las demás, esto es lo que dice su d
 | **Codex** | El mismo `hooks/hooks.json` del plugin y los manifiestos compatibles con Claude. Hay que aceptar los hooks en `/hooks` | Sí | Sí, también con sus parches (`apply_patch`) | Mismo evento que Claude Code, sin probar | No |
 | **Cursor** | Los hooks de `.claude/settings.json` del proyecto | Sí | Sí | Sin probar | No |
 | **Windsurf** (Devin) | Los hooks de `.claude/settings.json` del proyecto | Sí | Sí | Sin probar | No |
-| **Gemini CLI** | Su propia configuración; aún no hay adaptador | Sí | Sí | No | No |
+| **Gemini CLI** | Su propia configuración; aún no hay adaptador | El hook lo reconoce; falta el adaptador | El hook lo reconoce; falta el adaptador | No | No |
 
 En Cursor y Windsurf hay que copiar a mano los hooks de `hooks/hooks.json` al `.claude/settings.json` del proyecto, con la ruta del plugin. Los comandos, los agentes y las skills están escritos para Claude Code. Los scripts de Python funcionan igual en cualquier sitio.
 
@@ -234,6 +241,10 @@ Esta forma de trabajar no sale de un solo libro ni de un solo curso: es la suma 
 ### Punto de partida
 
 El repositorio nació en septiembre de 2026 a partir de un curso de desarrollo con IA y de su uso en dos proyectos reales: un portal interno y un asistente de voz. Casi todas las piezas se han ido reescribiendo contra las fuentes de arriba y contra lo que fallaba de verdad.
+
+## Contribuir
+
+Una forma de esquivar un guardarraíl, un error real de un agente o una prueba dentro de otra herramienta valen más que una idea general. Cómo hacerlo, en [CONTRIBUTING.md](CONTRIBUTING.md); los fallos de seguridad, en privado según [SECURITY.md](SECURITY.md).
 
 ## Licencia
 

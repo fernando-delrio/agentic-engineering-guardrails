@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Fallo de seguridad
+    url: https://github.com/fernando-delrio/agentic-engineering-guardrails/security/advisories/new
+    about: Avísalo en privado, no en un issue público (Report a vulnerability privately).

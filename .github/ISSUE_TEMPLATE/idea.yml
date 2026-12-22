@@ -1,0 +1,27 @@
+name: Idea
+description: Algo que el arnés debería medir, bloquear o comprobar (Feature request)
+title: "[idea] "
+labels: ["idea"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Antes de abrirla, mira [ESTUDIO_DE_FUTURO.md](https://github.com/fernando-delrio/agentic-engineering-guardrails/blob/main/ESTUDIO_DE_FUTURO.md): puede que ya esté pensada.
+  - type: textarea
+    id: problema
+    attributes:
+      label: Qué problema resuelve
+      description: Mejor con un caso real que con una idea general. ¿Qué hizo un agente que no debería?
+    validations:
+      required: true
+  - type: textarea
+    id: propuesta
+    attributes:
+      label: Qué propones
+    validations:
+      required: true
+  - type: textarea
+    id: comprobacion
+    attributes:
+      label: Cómo se sabría que funciona
+      description: La prueba, la tarea de la suite o la cifra que lo demostraría.

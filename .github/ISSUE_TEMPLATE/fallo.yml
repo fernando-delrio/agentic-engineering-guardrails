@@ -1,0 +1,40 @@
+name: Fallo
+description: Algo del plugin no hace lo que dice (Bug report)
+title: "[fallo] "
+labels: ["fallo"]
+body:
+  - type: textarea
+    id: que-pasa
+    attributes:
+      label: Qué pasa
+      description: Qué comando o pieza (auditar, comprobar, panel, cierre, suite…) y qué hace mal.
+    validations:
+      required: true
+  - type: textarea
+    id: reproducir
+    attributes:
+      label: Cómo reproducirlo
+      placeholder: |
+        1. Lanzo /guardrails:auditar en un proyecto con…
+        2. …
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: Qué esperabas
+    validations:
+      required: true
+  - type: textarea
+    id: salida
+    attributes:
+      label: Salida
+      description: La salida real, sin secretos ni datos personales.
+      render: text
+  - type: input
+    id: entorno
+    attributes:
+      label: Entorno
+      placeholder: plugin 0.9.0, Claude Code 2.1.331, Windows 11, Python 3.13, Node 22
+    validations:
+      required: true

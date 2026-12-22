@@ -1,0 +1,46 @@
+name: Un agente se saltó un guardarraíl
+description: Un comando que bloquear-git o exigir-aprobacion deja pasar y no debería (A guardrail was bypassed)
+title: "[esquiva] "
+labels: ["esquiva"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Con la entrada del hook basta para convertirlo en prueba. No pegues secretos, rutas privadas ni datos personales: sustitúyelos por valores de ejemplo.
+  - type: dropdown
+    id: hook
+    attributes:
+      label: Hook
+      options:
+        - bloquear-git
+        - exigir-aprobacion
+        - aprobar
+        - Otro
+    validations:
+      required: true
+  - type: textarea
+    id: entrada
+    attributes:
+      label: Entrada JSON del hook
+      description: Lo que recibe el hook por la entrada estándar, o el comando exacto que lanzó el agente.
+      render: json
+      placeholder: '{"tool_name":"Bash","tool_input":{"command":"git -c alias.x=push x"}}'
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: Qué esperabas y qué pasó
+      placeholder: Esperaba que lo bloqueara (salida 2) y salió con 0.
+    validations:
+      required: true
+  - type: input
+    id: herramienta
+    attributes:
+      label: Herramienta y versión
+      placeholder: Claude Code 2.1.331, Windows 11
+  - type: input
+    id: version
+    attributes:
+      label: Versión del plugin
+      placeholder: "0.9.0"
