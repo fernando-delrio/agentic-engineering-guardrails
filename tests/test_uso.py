@@ -113,6 +113,15 @@ class PruebasDeLaTablaDeSesiones(unittest.TestCase):
         eventos = [evento("session.start", 30), evento("session.end", 20), evento("session.start", 5)]
         self.assertIsNone(panel.resumir_sesiones(eventos)[0]["fin"])
 
+    def test_el_resumen_de_texto_copia_las_cifras_sin_calcular_otras(self):
+        eventos = [evento("session.start", 30), uso(10, "sonnet", 300), evento("session.cost_estimate", 9, usd=0.456, fuente="claude-code"), evento("session.end", 0)]
+        linea = panel.describir_sesion(panel.resumir_sesiones(eventos)[0])
+        self.assertEqual(linea, "s1: 30 min · 0 subagentes, 0 herramientas, 0 bloqueos, 0 aprobaciones · 10 tokens nuevos, 5 de caché y 300 de salida · 0.46 $ estimados por Claude Code")
+
+    def test_sin_estimacion_lo_dice(self):
+        linea = panel.describir_sesion(panel.resumir_sesiones([evento("session.start", 3)])[0])
+        self.assertTrue(linea.endswith("sin estimación de coste todavía"))
+
     def test_las_mas_recientes_primero_y_con_limite(self):
         eventos = [evento("session.start", 100 - numero, sesion=f"s{numero}") for numero in range(panel.MAX_SESIONES_MOSTRADAS + 3)]
         sesiones = panel.resumir_sesiones(eventos)

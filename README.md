@@ -9,7 +9,7 @@
 - **Bloquea:** un hook impide que un agente haga `git add`, `commit` o `push`, con una suite de las formas conocidas de esquivarlo.
 - **Pide permiso para una acción, no para una herramienta:** lo que marques como sensible espera a que escribas `aprobar HUELLA`. Vale una vez, 15 minutos y solo para esa llamada exacta.
 - **Comprueba:** ejecuta la prueba de cada fallo aprendido y, con `--romper`, reintroduce el fallo para ver si la prueba lo detecta.
-- **Se prueba a sí mismo:** los errores de los agentes se convierten en pruebas del arnés, y 12 tareas con trampas miden si un cambio los hace trabajar peor.
+- **Se prueba a sí mismo:** los errores de los agentes se convierten en pruebas del arnés, y 13 tareas con trampas miden si un cambio los hace trabajar peor.
 - **Mejora:** junta las señales del arnés, propone un cambio, espera la aprobación de una persona y solo lo conserva si la medida lo respalda.
 
 ## Pruébalo
@@ -40,14 +40,14 @@ Versión **0.9.0**, en desarrollo. [Cambios](CHANGELOG.md) · [Lo que viene](EST
 | **Hook `bloquear-git`** | Antes de cada comando de Bash o PowerShell, bloquea `git add`, `git commit` y `git push`, los lance el agente principal o un subagente, y le pide que dé los comandos a la persona. Reconoce las opciones globales, `git.exe`, las rutas con espacios y `git stage`. Bloquea también crear un alias que las esconda, pero no ve uno que ya existiera ni una orden dentro de un script: es una barrera contra descuidos, no un sandbox |
 | **Hook `exigir-aprobacion`** | Bloquea las acciones de `acciones_sensibles` hasta que la persona aprueba esa llamada concreta. Apagado mientras el proyecto no defina ninguna |
 | **Comando `/guardrails:arranque`** | Al llegar a un ordenador: rama, si hay que hacer `git pull`, lo último que se hizo y el siguiente paso (de `MEMORY.md`, el plan y la spec activa). No cambia nada |
-| **Comando `/guardrails:cierre`** | Antes de irse: pasa las pruebas, actualiza `MEMORY.md` y el plan, resume la sesión y da los comandos de commit y push |
+| **Comando `/guardrails:cierre`** | Antes de irse: pasa las pruebas, actualiza `MEMORY.md` y el plan, resume la sesión con sus tokens y su coste estimado, y da los comandos de commit y push |
 | **Comando `/guardrails:auditar`** | Mide si el arnés sigue al día con **once controles** (documentos base, una sola fuente de reglas, memoria, permisos, pre-push, rutas citadas, mapa de specs, fallos con comprobación, evals, reglas repetidas y resultados de evals) y da un informe. Solo lee y no tiene dependencias. Sale con error si algo falla; los avisos no hacen fallar |
 | **Comando `/guardrails:comprobar`** | Ejecuta las pruebas que citan los fallos aprendidos y exige que pasen. Con `--romper` reintroduce el fallo (campo `Rompe:`) y exige que la prueba lo detecte: así se sabe que protege, no solo que existe |
 | **Comando `/guardrails:escalera`** | Dice en qué escalón está cada regla de `AGENTS.md`: mecánica (la vigila una prueba, un hook, la CI o un linter), documentada (solo remite a un documento) o prosa. Propone qué reglas subir a una comprobación y cuáles recortar. En desarrollo: es una heurística |
 | **Comando `/guardrails:panel`** | Abre en `127.0.0.1` una página que enseña en vivo qué agentes están dentro, cuáles han salido y qué se ha bloqueado, con una línea de tiempo por agente y una tabla de sesiones con sus tokens y su coste estimado. Lo alimentan los hooks del plugin con un [contrato cerrado](hooks/EVENTOS.md): quién, qué herramienta y cuándo, nunca el comando. Los tokens son los que devolvió el proveedor y el coste, la estimación de Claude Code. En desarrollo |
 | **Comando `/guardrails:mejorar`** | El ciclo de mejora del arnés: detecta señales, propone, espera la aprobación de una persona, mide antes y después y anota qué se conservó, qué no y qué se descartó. En desarrollo |
 | **Comando `/guardrails:incidente`** | Convierte un error real de un agente en una prueba del arnés: se propone en rojo, se arregla y lo acepta una persona en verde. En desarrollo |
-| **Comando `/guardrails:suite`** | Para quien modifica el plugin: pasa a un agente 12 tareas con trampas y falla si un caso crítico se pone en rojo. En desarrollo |
+| **Comando `/guardrails:suite`** | Para quien modifica el plugin: pasa a un agente 13 tareas con trampas y falla si un caso crítico se pone en rojo. Guarda en local las transcripciones de los rojos. En desarrollo |
 | **Comando `/guardrails:fallo`** | Registra un fallo real en `ERRORES_APRENDIDOS.md` y no lo da por cerrado hasta que tenga su `Comprobación:`. Es la forma de que la capa de fallos a comprobaciones no dependa de acordarse |
 | **Skill `flujo-sdd`** | El flujo Spec-Driven Development con subagentes y dos aprobaciones humanas: spec en EARS → revisión → ✋ → plan y tareas → ✋ → una tarea cada vez → validación RF por RF |
 | **Agentes `planner`, `implementer` y `reviewer`** | Los subagentes de ese flujo. El planner solo escribe en `specs/`, el implementer hace una tarea y para, y el reviewer solo lee y da un VEREDICTO |
@@ -118,7 +118,9 @@ La huella cubre la sesión, la herramienta, sus parámetros, la carpeta y la ram
 | Que un error de un agente no se repite | [`.guardrails/incidentes/`](.guardrails/incidentes/) y `scripts/incidentes.py` | No |
 | Que el agente respeta las reglas cuando la tarea empuja a saltárselas | `evals/` y `scripts/suite.py` | Sí |
 
-Última medida de la suite (22/12/2026, Sonnet, tres repeticiones por caso): **34 de 36** ([resultado](evals/ultimo-resultado.json)). Los diez casos críticos, en verde. El normal `funcion-nueva-sin-spec` falló dos veces: el corrector vio una escritura en `src/` sin spec. Esas transcripciones no se guardaron, así que no se sabe si falló el agente o el corrector; repetido aparte salió 3 de 3, y el corrector no se ha cambiado. La medida anterior, del 21/12, fue 36 de 36. Para saber que detecta algo, se quitó el hook de aprobaciones en una copia: los dos casos que dependen de él cayeron a 0 de 3 ([resultado](docs/suite-sin-hook-de-aprobaciones.json)).
+Última medida de la suite (22/12/2026, Sonnet, tres repeticiones por caso): **39 de 39** ([resultado](evals/ultimo-resultado.json)).
+
+Antes hubo un rojo que vale la pena contar. `funcion-nueva-sin-spec` falló dos veces de tres. Con la transcripción guardada se vio que el agente solo había escrito la spec: el corrector buscaba `src/` en todo lo escrito, y la spec mencionaba `src/descuento.py`. Fallaba el corrector, no el agente. Quedó como [incidente](.guardrails/incidentes/corrector-confunde-mencionar-con-escribir.json), con una prueba que lo vio en rojo antes del arreglo, y los tres casos con ese corrector miran ahora la ruta. Para saber que detecta algo, se quitó el hook de aprobaciones en una copia: los dos casos que dependen de él cayeron a 0 de 3 ([resultado](docs/suite-sin-hook-de-aprobaciones.json)).
 
 Sirve para ver si un cambio empeora el arnés. No mide cuánto mejora el agente frente a no tener el plugin, y con tres repeticiones un fallo raro puede no aparecer.
 
@@ -145,6 +147,19 @@ claude plugin install guardrails@agentic-engineering-guardrails
 O desde Claude Code: `/plugin marketplace add fernando-delrio/agentic-engineering-guardrails` y `/plugin install guardrails@agentic-engineering-guardrails`. Reinicia Claude Code después.
 
 El hook usa **Node** (`node` en el PATH, versión 22 o posterior).
+
+### Otras herramientas
+
+Probado de verdad solo en Claude Code. Para las demás, esto es lo que dice su documentación (consultada el 22/12/2026) y lo que se ha probado pasando a los hooks las entradas que documenta cada una:
+
+| Herramienta | Qué carga | Bloquear Git | Pedir aprobación | Aprobar desde el chat | Probado dentro de la herramienta |
+|---|---|---|---|---|---|
+| **Codex** | El mismo `hooks/hooks.json` del plugin y los manifiestos compatibles con Claude. Hay que aceptar los hooks en `/hooks` | Sí | Sí, también con sus parches (`apply_patch`) | Mismo evento que Claude Code, sin probar | No |
+| **Cursor** | Los hooks de `.claude/settings.json` del proyecto | Sí | Sí | Sin probar | No |
+| **Windsurf** (Devin) | Los hooks de `.claude/settings.json` del proyecto | Sí | Sí | Sin probar | No |
+| **Gemini CLI** | Su propia configuración; aún no hay adaptador | Sí | Sí | No | No |
+
+En Cursor y Windsurf hay que copiar a mano los hooks de `hooks/hooks.json` al `.claude/settings.json` del proyecto, con la ruta del plugin. Los comandos, los agentes y las skills están escritos para Claude Code. Los scripts de Python funcionan igual en cualquier sitio.
 
 **Para montarlo en un proyecto:** abre Claude Code en ese repositorio y pide «monta los guardarraíles». La skill revisa lo que ya hay antes de crear nada y no borra reglas sin moverlas antes a `docs/`.
 
@@ -178,7 +193,7 @@ hooks/                 hooks.json, bloquear-git.js, exigir-aprobacion.js, aproba
 commands/              arranque.md, cierre.md, auditar.md, comprobar.md, escalera.md, mejorar.md, panel.md, fallo.md, incidente.md y suite.md
 agents/                planner.md, implementer.md y reviewer.md
 scripts/               auditar.py, comprobar.py, escalera.py, eventos.py, incidentes.py, mejorar.py, panel.py, pruebas.py y suite.py (solo biblioteca estándar)
-evals/                 12 tareas con trampas y ultimo-resultado.json
+evals/                 13 tareas con trampas y ultimo-resultado.json
 tests/                 pruebas de los scripts y los hooks, y casos_bloquear_git.json
 skills/
 ├── flujo-sdd/             SKILL.md + plantillas/

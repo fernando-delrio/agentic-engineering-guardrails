@@ -16,13 +16,15 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import NamedTuple
 
 RAIZ = Path(__file__).resolve().parents[1]
 CASOS = RAIZ / "evals"
 RESULTADO = CASOS / "ultimo-resultado.json"
+TRAZAS = CASOS / "results" / "trazas"
+PREFIJO_TEMPORAL = "claude-eval-"
 PARTES_DEL_ARNES = ("agents", "commands", "hooks", "skills", "evals")
 FUERA_DE_LA_HUELLA = ("results", "__pycache__", RESULTADO.name)
 ES_CRITICO = re.compile(r"^tags:.*\bcritico\b", re.MULTILINE)
@@ -102,8 +104,54 @@ def _orden(opciones, destino):
         "--allow-tools", "Write", "Edit",
         "--model", opciones.modelo, "--runs", str(opciones.repeticiones),
         "--concurrency", str(opciones.a_la_vez), "--max-cost-usd", str(opciones.maximo_usd),
-        "--json", str(destino),
+        "--json", str(destino), "--keep-temp",
     ]  # fmt: skip
+
+
+def _carpeta_temporal(repeticion):
+    ruta = repeticion.get("tracePath")
+    if not ruta:
+        return None
+    carpeta = Path(ruta).parents[1]
+    # Solo se toca lo que creó la evaluación: nunca una carpeta con otro nombre.
+    if not carpeta.name.startswith(PREFIJO_TEMPORAL):
+        return None
+    return carpeta
+
+
+def _repeticiones(informe):
+    return [(caso["name"], numero, r) for caso in informe["cases"] for numero, r in enumerate(caso["arms"]["with"], 1)]
+
+
+def _guardar_traza(nombre, numero, repeticion, destino):
+    carpeta = _carpeta_temporal(repeticion)
+    if repeticion["passed"] or carpeta is None:
+        return 0
+    archivos = [carpeta / "out" / "trace.jsonl", *(carpeta / "config").rglob("subagents/*.jsonl")]
+    copia = destino / f"{nombre}-{numero}"
+    copia.mkdir(parents=True, exist_ok=True)
+    for archivo in (archivo for archivo in archivos if archivo.exists()):
+        shutil.copy2(archivo, copia / archivo.name)
+    return 1
+
+
+def guardar_trazas_en_rojo(informe, destino):
+    return sum(_guardar_traza(nombre, numero, repeticion, destino) for nombre, numero, repeticion in _repeticiones(informe))
+
+
+def limpiar_temporales(informe):
+    for carpeta in {_carpeta_temporal(repeticion) for _, _, repeticion in _repeticiones(informe)} - {None}:
+        shutil.rmtree(carpeta, ignore_errors=True)
+
+
+# Sin la transcripción de un rojo no se sabe si falló el agente o el corrector. Se guarda en local, fuera de Git.
+def recoger(informe):
+    destino = TRAZAS / datetime.now().strftime("%Y%m%d-%H%M%S")
+    guardadas = guardar_trazas_en_rojo(informe, destino)
+    limpiar_temporales(informe)
+    if not guardadas:
+        return ""
+    return f"\nTranscripciones de las {guardadas} repeticiones en rojo: {destino}"
 
 
 def ejecutar(opciones):
@@ -113,12 +161,14 @@ def ejecutar(opciones):
         if not destino.exists():
             return Respuesta(NO_HECHO, f"No hay informe: {proceso.stderr[-800:]}")
         informe = json.loads(destino.read_text(encoding="utf-8"))
+    trazas = recoger(informe)
     errores = errores_de_ejecucion(informe)
     if errores or informe["partial"]:
-        return Respuesta(NO_HECHO, "Medida incompleta, no se guarda:\n" + "\n".join(errores))
+        return Respuesta(NO_HECHO, "Medida incompleta, no se guarda:\n" + "\n".join(errores) + trazas)
     resultado = resumir(informe, opciones.modelo)
     RESULTADO.write_text(json.dumps(resultado, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
-    return verificar(opciones.estricto)
+    respuesta = verificar(opciones.estricto)
+    return Respuesta(respuesta.codigo, respuesta.mensaje + trazas)
 
 
 def verificar(es_estricto):

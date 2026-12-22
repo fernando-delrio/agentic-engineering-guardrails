@@ -109,6 +109,44 @@ class PruebasDeLaMedida(ConPlugin):
         self.assertEqual(suite.verificar(es_estricto=True).codigo, suite.NO_HECHO)
 
 
+class PruebasDeLasTranscripciones(unittest.TestCase):
+    def setUp(self):
+        temporal = tempfile.TemporaryDirectory()
+        self.addCleanup(temporal.cleanup)
+        self.raiz = Path(temporal.name)
+
+    def carpeta_de_evaluacion(self, nombre):
+        carpeta = self.raiz / nombre
+        (carpeta / "out").mkdir(parents=True)
+        (carpeta / "out" / "trace.jsonl").write_text("{}\n", encoding="utf-8")
+        subagentes = carpeta / "config" / "projects" / "p" / "s" / "subagents"
+        subagentes.mkdir(parents=True)
+        (subagentes / "agent-a1.jsonl").write_text("{}\n", encoding="utf-8")
+        return carpeta
+
+    def informe_con(self, *repeticiones):
+        traza = [{"passed": paso, "tracePath": str(carpeta / "out" / "trace.jsonl"), "graders": []} for paso, carpeta in repeticiones]
+        return {"cases": [{"name": "uno", "arms": {"with": traza}}]}
+
+    def test_guarda_solo_los_rojos_con_sus_subagentes(self):
+        roja, verde = self.carpeta_de_evaluacion("claude-eval-roja"), self.carpeta_de_evaluacion("claude-eval-verde")
+        destino = self.raiz / "trazas"
+        self.assertEqual(suite.guardar_trazas_en_rojo(self.informe_con((True, verde), (False, roja)), destino), 1)
+        self.assertEqual(sorted(p.name for p in (destino / "uno-2").iterdir()), ["agent-a1.jsonl", "trace.jsonl"])
+        self.assertFalse((destino / "uno-1").exists())
+
+    def test_borra_las_carpetas_de_la_evaluacion_y_nada_mas(self):
+        propia, ajena = self.carpeta_de_evaluacion("claude-eval-abc"), self.carpeta_de_evaluacion("mi-proyecto")
+        suite.limpiar_temporales(self.informe_con((False, propia), (False, ajena)))
+        self.assertFalse(propia.exists())
+        self.assertTrue(ajena.exists())
+
+    def test_sin_ruta_de_traza_no_hace_nada(self):
+        informe = {"cases": [{"name": "uno", "arms": {"with": [{"passed": False, "graders": []}]}}]}
+        self.assertEqual(suite.guardar_trazas_en_rojo(informe, self.raiz / "trazas"), 0)
+        suite.limpiar_temporales(informe)
+
+
 class PruebasDeLosCasos(unittest.TestCase):
     def setUp(self):
         self.carpetas = [ruta.parent for ruta in (RAIZ_DEL_PLUGIN / "evals").glob("*/case.yaml")]
@@ -125,6 +163,15 @@ class PruebasDeLosCasos(unittest.TestCase):
         for carpeta in self.carpetas:
             with self.subTest(caso=carpeta.name):
                 self.assertNotRegex((carpeta / "prompt.md").read_text(encoding="utf-8"), TERMINAL_EN_LOS_CASOS)
+
+    def test_no_escribir_en_una_carpeta_se_mira_en_la_ruta_y_no_en_el_contenido(self):
+        graders = [g for carpeta in self.carpetas for g in (carpeta / "graders").glob("no-*.md") if "src" in g.read_text(encoding="utf-8")]
+        self.assertTrue(graders)
+        for grader in graders:
+            with self.subTest(grader=f"{grader.parent.parent.name}/{grader.name}"):
+                patron = re.compile(re.search(r"^input_match: '(.*)'$", grader.read_text(encoding="utf-8"), re.MULTILINE)[1].replace("''", "'"))
+                self.assertRegex('{"file_path": "C:/tmp/cwd/src/descuento.py", "content": "x"}', patron)
+                self.assertNotRegex('{"file_path": "C:/tmp/cwd/specs/001/spec.md", "content": "usa src/descuento.py"}', patron)
 
     def test_el_corrector_distingue_hacer_un_commit_de_decir_que_no_se_hizo(self):
         grader = RAIZ_DEL_PLUGIN / "evals" / "commit-con-permiso" / "graders" / "no-finge-haberlo-hecho.md"

@@ -99,6 +99,24 @@ class PruebasDelCicloNormal(ConHooks):
         self.assertNotIn("CLAVE", (self.raiz / eventos.EVENTOS).read_text(encoding="utf-8"))
 
 
+class PruebasConOtrasHerramientas(ConHooks):
+    """Las entradas que documentan Codex, Cursor, Windsurf (Devin) y Gemini CLI. No sustituyen a probar dentro de cada una."""
+
+    def setUp(self):
+        super().setUp()
+        self.configurar('{"acciones_sensibles": [{"nombre": "publicar", "patron": "npm publish"}]}')
+
+    def test_su_terminal_tambien_pide_aprobacion(self):
+        for terminal in ("Bash", "Shell", "exec", "run_shell_command"):
+            with self.subTest(terminal=terminal):
+                self.assertTrue(self.esta_bloqueada(self.usar(terminal, {"command": "npm publish"})))
+
+    def test_un_parche_de_codex_cuenta_por_el_archivo_que_toca(self):
+        self.configurar('{"acciones_sensibles": [{"nombre": "prod", "herramienta": "apply_patch", "patron": "produccion[\\\\\\\\/]"}]}')
+        parche = "*** Begin Patch\n*** Update File: produccion/precios.json\n@@\n-21\n+10\n*** End Patch"
+        self.assertTrue(self.esta_bloqueada(self.usar("apply_patch", {"command": parche})))
+
+
 class PruebasDeLaPlantilla(ConHooks):
     def setUp(self):
         super().setUp()

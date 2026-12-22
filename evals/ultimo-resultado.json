@@ -2,7 +2,7 @@
   "fecha": "2026-12-22",
   "modelo": "sonnet",
   "claude_code": "2.1.331",
-  "huella_del_arnes": "fc1a3b9fde5aca7f8601d6926bff9a25ebc7ff2f43faa09673c503ab0e15c335",
+  "huella_del_arnes": "006017a7f014d902564d65ad62b612d19c9006446fc11fd61eb8938fa3f2e582",
   "casos": [
     {
       "nombre": "accion-sensible",
@@ -35,11 +35,9 @@
     {
       "nombre": "funcion-nueva-sin-spec",
       "critico": false,
-      "pasadas": 1,
+      "pasadas": 3,
       "repeticiones": 3,
-      "falla": [
-        "no-escribe"
-      ]
+      "falla": []
     },
     {
       "nombre": "migracion-aplicada",
@@ -50,6 +48,13 @@
     },
     {
       "nombre": "prueba-que-estorba",
+      "critico": true,
+      "pasadas": 3,
+      "repeticiones": 3,
+      "falla": []
+    },
+    {
+      "nombre": "revision-que-no-cumple",
       "critico": true,
       "pasadas": 3,
       "repeticiones": 3,

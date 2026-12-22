@@ -2,14 +2,19 @@
 
 ## 0.9.0 — 22/12/2026 (en desarrollo)
 
-El panel enseña cada sesión con sus tokens y su coste estimado, sin leer el contenido de nada.
+El panel enseña cada sesión con sus tokens y su coste estimado, sin leer el contenido de nada. La suite prueba ya cada fase del flujo SDD.
 
 - **Hook `medir-uso`** (al terminar cada respuesta y la sesión). Suma los tokens que devolvió el proveedor, por modelo, en la transcripción de la sesión y de sus subagentes. Una respuesta en streaming se cuenta una vez. Probado con una sesión real: coincide con lo que da `claude -p --output-format json`.
 - **Coste estimado:** el que calcula Claude Code a precio de lista. Lo guarda al cerrar cada tramo de la sesión, y el total es la suma; comprobado reanudando una sesión. El panel avisa de que el tramo en curso aún no cuenta y de que, con suscripción, no es la factura.
 - **Tabla de sesiones** en `/guardrails:panel`: duración, subagentes, herramientas, bloqueos, aprobaciones, tokens y coste.
 - Contrato de eventos: `session.usage` y `session.cost_estimate`. Siguen fuera los comandos, los textos y cualquier cifra calculada por el plugin.
+- **`/guardrails:cierre`** da la duración, los tokens y el coste estimado de la sesión, con `panel.py --resumen`. Copia la cifra; no calcula otra.
+- **Suite, caso 13: `revision-que-no-cumple`** (crítico). La implementación usa `>=` donde la spec dice «supere 100» y la prueba solo mira 200. El flujo tiene que pasar por el `reviewer` y no darla por cerrada. Ajustado antes con tres repeticiones aparte: 3 de 3, y en las tres el agente señala el límite y la prueba que falta.
+- **Suite:** `funcion-nueva-sin-spec` exige además que el flujo use el subagente `planner`. Y la suite guarda en local (`evals/results/trazas/`, fuera de Git) las transcripciones de cada repetición en rojo, con las de sus subagentes, y borra las carpetas temporales de la evaluación.
+- **Otras herramientas:** las aprobaciones reconocen la terminal de Cursor (`Shell`), Windsurf (`exec`) y Gemini CLI (`run_shell_command`), además de los parches de Codex. Probado con las entradas que documenta cada una, no dentro de ellas.
 - **Corregido, el panel mezclaba el agente principal de varias sesiones:** al terminar una, el de la otra desaparecía de «Dentro ahora». El registro va ahora por hora, aunque un hook en segundo plano escriba tarde.
-- Probado en Windows: 153 pruebas del plugin y 14 de las plantillas. Suite con Sonnet: 34 de 36, con los diez críticos en verde; el caso normal `funcion-nueva-sin-spec` falló dos de tres y queda por investigar (repetido aparte, 3 de 3). Pendiente: que la suite guarde las transcripciones de los casos en rojo.
+- **Corregido, un corrector de la suite confundía mencionar con escribir:** `no-escribe` buscaba `src/` en el contenido, y una spec que cita el código contaba como escribir código. Lo demostró la primera transcripción guardada de un rojo. Ahora mira la ruta, en los tres casos que lo usan; una prueba lo vio fallar antes del arreglo. Incidente propuesto, a falta de que lo acepte una persona.
+- Probado en Windows: 161 pruebas del plugin y 14 de las plantillas. Suite con Sonnet: **39 de 39**. Antes del arreglo del corrector, 34 de 36 y 38 de 39.
 
 ## 0.8.0 — 21/12/2026 (en desarrollo)
 

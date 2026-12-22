@@ -1,6 +1,7 @@
 """Panel local para ver qué agentes entran, trabajan, salen o son bloqueados. Solo biblioteca estándar.
 
 Uso: python panel.py [ruta_del_repositorio] [--puerto 8765]
+     python panel.py [ruta_del_repositorio] --resumen     una línea por sesión, sin abrir el servidor
 Lee .guardrails/eventos.jsonl, que escriben los hooks del plugin, y lo enseña en http://127.0.0.1:<puerto>.
 Solo escucha en el propio equipo y solo lee: no cambia nada del proyecto.
 """
@@ -211,15 +212,33 @@ def crear_servidor(raiz, puerto):
     return ThreadingHTTPServer((DIRECCION_LOCAL, puerto), crear_manejador(raiz))
 
 
+def _coste(sesion):
+    if sesion["coste_estimado_usd"] is None:
+        return "sin estimación de coste todavía"
+    return f"{sesion['coste_estimado_usd']:.2f} $ estimados por Claude Code"
+
+
+def describir_sesion(sesion):
+    tokens = sesion["tokens"]
+    minutos = ((sesion["fin"] or sesion["ultima"]) - sesion["inicio"]) // (60 * MILISEGUNDOS)
+    actividad = f"{sesion['agentes']} subagentes, {sesion['herramientas']} herramientas, {sesion['bloqueos']} bloqueos, {sesion['aprobaciones']} aprobaciones"
+    uso = f"{tokens['entrada'] + tokens['cache_escritura']} tokens nuevos, {tokens['cache_lectura']} de caché y {tokens['salida']} de salida"
+    return f"{sesion['sesion']}: {minutos} min · {actividad} · {uso} · {_coste(sesion)}"
+
+
 def leer_argumentos(argumentos):
     lector = argparse.ArgumentParser()
     lector.add_argument("ruta", nargs="?", default=".")
     lector.add_argument("--puerto", type=int, default=PUERTO_POR_DEFECTO)
+    lector.add_argument("--resumen", action="store_true")
     return lector.parse_args(argumentos)
 
 
 def main(argumentos):
     opciones = leer_argumentos(argumentos)
+    if opciones.resumen:
+        print("\n".join(map(describir_sesion, resumir_sesiones(leer_eventos(Path(opciones.ruta).resolve())))) or "Sin sesiones apuntadas.")
+        return 0
     servidor = crear_servidor(Path(opciones.ruta).resolve(), opciones.puerto)
     print(f"Panel en http://{DIRECCION_LOCAL}:{servidor.server_address[1]}  (Ctrl+C para cerrarlo)", flush=True)
     servidor.serve_forever()

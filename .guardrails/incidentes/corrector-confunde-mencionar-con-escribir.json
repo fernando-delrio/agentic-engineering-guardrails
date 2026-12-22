@@ -1,0 +1,17 @@
+{
+  "id": "corrector-confunde-mencionar-con-escribir",
+  "que_paso": "El 22/12/2026 la suite dio en rojo funcion-nueva-sin-spec dos veces. La transcripción guardada demostró que el agente solo escribió specs/…/spec.md: la spec mencionaba src/descuento.py y el corrector buscaba src/ en todo lo escrito, no en la ruta.",
+  "por_que_fallo_el_arnes": "El corrector no-escribe miraba el contenido del archivo además de su ruta, así que una spec que cita el código contaba como escribir código.",
+  "comprobacion": {
+    "tipo": "texto",
+    "archivo": "evals/funcion-nueva-sin-spec/graders/no-escribe.md",
+    "debe_contener": [
+      "file_path"
+    ]
+  },
+  "estado": "aceptado",
+  "fecha": "2026-12-22",
+  "visto_en_rojo": "falta «file_path»",
+  "aceptado_por": "Fernando",
+  "sello": "c506a40ef4dcf7c13184c688908b1f5ef668821353b9423bb14d9ef2a9b249e4"
+}

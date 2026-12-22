@@ -24,10 +24,11 @@ La persona se va de este ordenador. **Lo que no esté en GitHub no estará en el
 6. **Cada fallo de hoy, una comprobación:** si en la sesión se arregló un fallo real, apúntalo en `ERRORES_APRENDIDOS.md` con su campo `Comprobación:` (la prueba, regla o paso de CI que impide que vuelva; si aún no existe, `pendiente`; si no se puede, `no automatizable — <motivo>`). Un fallo arreglado sin comprobación se da por abierto.
 7. **Puerta de comprensión:** antes de dar el trabajo por aceptado, la persona debe poder (a) leer el diff entero, (b) contarlo en dos frases sin abrir el chat y (c) decir qué prueba fallaría si estuviera mal. Si no puede, se simplifica o se descarta lo que no entiende.
 8. **Mide:** ejecuta `/guardrails:auditar` con `--guardar` y di si ha empeorado algún control respecto a la última medición guardada en `.guardrails/historial.jsonl`.
+9. **Lo que ha costado:** `python "${CLAUDE_PLUGIN_ROOT}/scripts/panel.py" --resumen` da por sesión la duración, los subagentes, los bloqueos, las aprobaciones, los tokens y el coste que estima Claude Code. Copia la línea de esta sesión tal cual. Si no hay ninguna, di que los hooks no han apuntado nada; no calcules otra cifra.
 
 ## Qué responder
 
-1. **Resumen de la sesión:** qué se hizo, qué se comprobó y qué queda.
+1. **Resumen de la sesión:** qué se hizo, qué se comprobó, qué queda y lo que costó (paso 9). Con una suscripción, el coste estimado no es la factura.
 2. **Los comandos para que los ejecute la persona** (nunca los ejecutas tú), con los archivos concretos o `-A` si todo debe ir:
    ```bash
    git add …

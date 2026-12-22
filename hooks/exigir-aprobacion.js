@@ -6,7 +6,9 @@ const path = require('node:path')
 const { anotarEvento, carpetaDeEstado, intentarSinEsperar, leerEntrada } = require('./eventos.cjs')
 const { gastar, pedir, visible } = require('./aprobaciones.cjs')
 
-const TERMINALES = 'Bash|PowerShell'
+// Cada herramienta llama distinto a su terminal: Claude Code y Codex, Bash o PowerShell; Cursor, Shell;
+// Windsurf (Devin), exec; Gemini CLI, run_shell_command. Nombres tomados de su documentación el 22/12/2026.
+const TERMINALES = 'Bash|PowerShell|Shell|exec|run_shell_command'
 const REGLA_DE_LA_CONFIGURACION = {
   nombre: 'configuracion-del-arnes',
   herramienta: '.*',
