@@ -18,6 +18,7 @@ Los hooks del plugin apuntan en `.guardrails/eventos.jsonl` quién entra y sale,
 3. Explica qué ve:
    - **Dentro ahora:** el agente principal y los subagentes que han entrado y no han salido, con su tiempo y cuántas llamadas y bloqueos llevan.
    - **Línea de tiempo:** una barra por agente en los últimos 30 minutos. Verde, dentro; azul, el principal; gris, ya salió; ámbar, sin señal de salida desde hace más de media hora.
+   - **Sesiones:** las diez últimas, con su duración, subagentes, herramientas, bloqueos, aprobaciones, tokens y coste estimado.
    - **Registro:** entradas, salidas, bloqueos, aprobaciones y comprobaciones. Las llamadas a herramientas están ocultas hasta que se marque la casilla.
 4. Cuando la persona termine, para el servidor que lanzaste, solo ese.
 
@@ -25,7 +26,8 @@ Los hooks del plugin apuntan en `.guardrails/eventos.jsonl` quién entra y sale,
 
 - Solo escucha en `127.0.0.1`: no se ve desde otro equipo.
 - Solo lee: no cambia nada del proyecto ni de los agentes.
-- No guarda comandos ni resultados, solo quién, qué herramienta y cuándo, porque un comando puede llevar credenciales.
+- No guarda comandos ni resultados, solo quién, qué herramienta, cuándo y cuántos tokens, porque un comando puede llevar credenciales.
+- El coste es la estimación de Claude Code a precio de lista. Con una suscripción no es la factura: dilo si la persona lo interpreta así.
 
 ## Requisitos
 

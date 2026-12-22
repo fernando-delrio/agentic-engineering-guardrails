@@ -1,5 +1,16 @@
 # Cambios
 
+## 0.9.0 — 22/12/2026 (en desarrollo)
+
+El panel enseña cada sesión con sus tokens y su coste estimado, sin leer el contenido de nada.
+
+- **Hook `medir-uso`** (al terminar cada respuesta y la sesión). Suma los tokens que devolvió el proveedor, por modelo, en la transcripción de la sesión y de sus subagentes. Una respuesta en streaming se cuenta una vez. Probado con una sesión real: coincide con lo que da `claude -p --output-format json`.
+- **Coste estimado:** el que calcula Claude Code a precio de lista. Lo guarda al cerrar cada tramo de la sesión, y el total es la suma; comprobado reanudando una sesión. El panel avisa de que el tramo en curso aún no cuenta y de que, con suscripción, no es la factura.
+- **Tabla de sesiones** en `/guardrails:panel`: duración, subagentes, herramientas, bloqueos, aprobaciones, tokens y coste.
+- Contrato de eventos: `session.usage` y `session.cost_estimate`. Siguen fuera los comandos, los textos y cualquier cifra calculada por el plugin.
+- **Corregido, el panel mezclaba el agente principal de varias sesiones:** al terminar una, el de la otra desaparecía de «Dentro ahora». El registro va ahora por hora, aunque un hook en segundo plano escriba tarde.
+- Probado en Windows: 153 pruebas del plugin y 14 de las plantillas. Suite con Sonnet: 34 de 36, con los diez críticos en verde; el caso normal `funcion-nueva-sin-spec` falló dos de tres y queda por investigar (repetido aparte, 3 de 3). Pendiente: que la suite guarde las transcripciones de los casos en rojo.
+
 ## 0.8.0 — 21/12/2026 (en desarrollo)
 
 El permiso pasa de la herramienta a la acción, y el arnés tiene sus propias pruebas de regresión.

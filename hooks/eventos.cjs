@@ -1,5 +1,5 @@
 // Apunta lo que hacen los agentes en .guardrails/eventos.jsonl según el contrato de evento.schema.json.
-// Solo metadatos (quién, qué herramienta, cuándo): nunca el comando ni lo que devuelve,
+// Solo metadatos (quién, qué herramienta, cuándo, cuántos tokens): nunca el comando ni lo que devuelve,
 // porque puede llevar credenciales o datos de clientes.
 const fs = require('node:fs')
 const path = require('node:path')
@@ -14,6 +14,7 @@ const LARGO_DE_LA_SESION = 8
 const TIENE_EL_TIPO = {
   string: (valor) => typeof valor === 'string',
   integer: (valor) => Number.isInteger(valor),
+  number: (valor) => Number.isFinite(valor),
 }
 
 const intentarSinEsperar = (funcion) => {

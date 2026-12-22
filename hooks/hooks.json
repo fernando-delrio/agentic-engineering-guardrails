@@ -1,5 +1,5 @@
 {
-  "description": "Git es de la persona: bloquea git add, commit y push lanzados por cualquier agente. Las acciones sensibles del proyecto necesitan una aprobación ligada a esa acción exacta. Además apunta quién entra, sale o es bloqueado.",
+  "description": "Git es de la persona: bloquea git add, commit y push lanzados por cualquier agente. Las acciones sensibles del proyecto necesitan una aprobación ligada a esa acción exacta. Además apunta quién entra, sale o es bloqueado. Al terminar cada respuesta suma los tokens que devolvió el proveedor, sin leer el contenido.",
   "hooks": {
     "PreToolUse": [
       {
@@ -99,6 +99,24 @@
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/registrar-evento.js\"",
             "timeout": 10,
+            "async": true
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/medir-uso.js\"",
+            "timeout": 30,
+            "async": true
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/medir-uso.js\"",
+            "timeout": 30,
             "async": true
           }
         ]

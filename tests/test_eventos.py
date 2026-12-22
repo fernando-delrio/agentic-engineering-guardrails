@@ -20,6 +20,8 @@ VALIDOS = [
     {**COMUN, "tipo": "tool.invoked", "herramienta": "Bash"},
     {**COMUN, "tipo": "approval.granted", "huella": "0123abcd", "regla": "publicar"},
     {**COMUN, "tipo": "check.executed", "fallo_id": "0123abcd", "nivel": "romper", "resultado": "falla"},
+    {**COMUN, "tipo": "session.usage", "modelo": "claude-sonnet-5-5", "mensajes": 2, "entrada": 1, "salida": 2, "cache_escritura": 0, "cache_lectura": 9},
+    {**COMUN, "tipo": "session.cost_estimate", "usd": 1.25, "fuente": "claude-code"},
 ]
 INVALIDOS = [
     {**COMUN, "tipo": "comun"},
@@ -31,6 +33,10 @@ INVALIDOS = [
     {**COMUN, "tipo": "tool.invoked", "herramienta": "B" * 121},
     {**COMUN, "tipo": "check.executed", "fallo_id": "x", "nivel": "romper", "resultado": "quizá"},
     {**COMUN, "v": 2, "tipo": "agent.end"},
+    {**COMUN, "tipo": "session.usage", "modelo": "m", "mensajes": 1, "entrada": 1, "salida": 1, "cache_escritura": 0, "cache_lectura": 0, "texto": "hola"},
+    {**COMUN, "tipo": "session.usage", "modelo": "m", "mensajes": 1, "entrada": "1", "salida": 1, "cache_escritura": 0, "cache_lectura": 0},
+    {**COMUN, "tipo": "session.cost_estimate", "usd": "1.25", "fuente": "claude-code"},
+    {**COMUN, "tipo": "session.cost_estimate", "usd": 1.25, "fuente": "calculado-a-ojo"},
 ]
 ENTRADAS_DE_CLAUDE_CODE = {
     "SessionStart": ({"source": "startup"}, "session.start"),

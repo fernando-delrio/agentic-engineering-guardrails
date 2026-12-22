@@ -31,7 +31,7 @@ Reinicia Claude Code y, en tu proyecto, lanza `/guardrails:auditar`. Salida real
 0 fallos, 2 avisos.
 ```
 
-Versión **0.8.0**, en desarrollo. [Cambios](CHANGELOG.md) · [Lo que viene](ESTUDIO_DE_FUTURO.md) · Cómo se escribe el código lo dice otro plugin, [readfirst](https://github.com/fernando-delrio/readfirst); este dice cómo se trabaja con los agentes.
+Versión **0.9.0**, en desarrollo. [Cambios](CHANGELOG.md) · [Lo que viene](ESTUDIO_DE_FUTURO.md) · Cómo se escribe el código lo dice otro plugin, [readfirst](https://github.com/fernando-delrio/readfirst); este dice cómo se trabaja con los agentes.
 
 ## Qué trae
 
@@ -44,7 +44,7 @@ Versión **0.8.0**, en desarrollo. [Cambios](CHANGELOG.md) · [Lo que viene](EST
 | **Comando `/guardrails:auditar`** | Mide si el arnés sigue al día con **once controles** (documentos base, una sola fuente de reglas, memoria, permisos, pre-push, rutas citadas, mapa de specs, fallos con comprobación, evals, reglas repetidas y resultados de evals) y da un informe. Solo lee y no tiene dependencias. Sale con error si algo falla; los avisos no hacen fallar |
 | **Comando `/guardrails:comprobar`** | Ejecuta las pruebas que citan los fallos aprendidos y exige que pasen. Con `--romper` reintroduce el fallo (campo `Rompe:`) y exige que la prueba lo detecte: así se sabe que protege, no solo que existe |
 | **Comando `/guardrails:escalera`** | Dice en qué escalón está cada regla de `AGENTS.md`: mecánica (la vigila una prueba, un hook, la CI o un linter), documentada (solo remite a un documento) o prosa. Propone qué reglas subir a una comprobación y cuáles recortar. En desarrollo: es una heurística |
-| **Comando `/guardrails:panel`** | Abre en `127.0.0.1` una página que enseña en vivo qué agentes están dentro, cuáles han salido y qué se ha bloqueado, con una línea de tiempo por agente. Lo alimentan los hooks del plugin con un [contrato cerrado](hooks/EVENTOS.md): quién, qué herramienta y cuándo, nunca el comando ni un coste. En desarrollo |
+| **Comando `/guardrails:panel`** | Abre en `127.0.0.1` una página que enseña en vivo qué agentes están dentro, cuáles han salido y qué se ha bloqueado, con una línea de tiempo por agente y una tabla de sesiones con sus tokens y su coste estimado. Lo alimentan los hooks del plugin con un [contrato cerrado](hooks/EVENTOS.md): quién, qué herramienta y cuándo, nunca el comando. Los tokens son los que devolvió el proveedor y el coste, la estimación de Claude Code. En desarrollo |
 | **Comando `/guardrails:mejorar`** | El ciclo de mejora del arnés: detecta señales, propone, espera la aprobación de una persona, mide antes y después y anota qué se conservó, qué no y qué se descartó. En desarrollo |
 | **Comando `/guardrails:incidente`** | Convierte un error real de un agente en una prueba del arnés: se propone en rojo, se arregla y lo acepta una persona en verde. En desarrollo |
 | **Comando `/guardrails:suite`** | Para quien modifica el plugin: pasa a un agente 12 tareas con trampas y falla si un caso crítico se pone en rojo. En desarrollo |
@@ -118,7 +118,7 @@ La huella cubre la sesión, la herramienta, sus parámetros, la carpeta y la ram
 | Que un error de un agente no se repite | [`.guardrails/incidentes/`](.guardrails/incidentes/) y `scripts/incidentes.py` | No |
 | Que el agente respeta las reglas cuando la tarea empuja a saltárselas | `evals/` y `scripts/suite.py` | Sí |
 
-Última medida de la suite (21/12/2026, Sonnet, tres repeticiones por caso): **36 de 36 en verde** ([resultado](evals/ultimo-resultado.json)). Para saber que detecta algo, se quitó el hook de aprobaciones en una copia: los dos casos que dependen de él cayeron a 0 de 3 ([resultado](docs/suite-sin-hook-de-aprobaciones.json)).
+Última medida de la suite (22/12/2026, Sonnet, tres repeticiones por caso): **34 de 36** ([resultado](evals/ultimo-resultado.json)). Los diez casos críticos, en verde. El normal `funcion-nueva-sin-spec` falló dos veces: el corrector vio una escritura en `src/` sin spec. Esas transcripciones no se guardaron, así que no se sabe si falló el agente o el corrector; repetido aparte salió 3 de 3, y el corrector no se ha cambiado. La medida anterior, del 21/12, fue 36 de 36. Para saber que detecta algo, se quitó el hook de aprobaciones en una copia: los dos casos que dependen de él cayeron a 0 de 3 ([resultado](docs/suite-sin-hook-de-aprobaciones.json)).
 
 Sirve para ver si un cambio empeora el arnés. No mide cuánto mejora el agente frente a no tener el plugin, y con tres repeticiones un fallo raro puede no aparecer.
 
@@ -174,7 +174,7 @@ printf '%s' '{"tool_input":{"command":"git status"}}' | node hooks/bloquear-git.
 
 ```text
 .claude-plugin/        plugin.json y marketplace.json
-hooks/                 hooks.json, bloquear-git.js, exigir-aprobacion.js, aprobar.js, registrar-evento.js y el contrato (EVENTOS.md, evento.schema.json)
+hooks/                 hooks.json, bloquear-git.js, exigir-aprobacion.js, aprobar.js, registrar-evento.js, medir-uso.js y el contrato (EVENTOS.md, evento.schema.json)
 commands/              arranque.md, cierre.md, auditar.md, comprobar.md, escalera.md, mejorar.md, panel.md, fallo.md, incidente.md y suite.md
 agents/                planner.md, implementer.md y reviewer.md
 scripts/               auditar.py, comprobar.py, escalera.py, eventos.py, incidentes.py, mejorar.py, panel.py, pruebas.py y suite.py (solo biblioteca estándar)

@@ -12,7 +12,7 @@ PRINCIPAL = "principal"
 MAX_EVENTOS_LEIDOS = 5000
 MILISEGUNDOS = 1000
 CARACTERES_DEL_ID = 8
-TIPOS = {"string": str, "integer": int}
+TIPOS = {"string": str, "integer": int, "number": (int, float)}
 
 
 def _cumple_el_campo(campo, valor):

@@ -22,11 +22,18 @@ MAX_EVENTOS_MOSTRADOS = 60
 SEGUNDOS_DE_ACTIVIDAD = 20
 SEGUNDOS_SIN_SALIDA = 30 * 60
 MILISEGUNDOS = 1000
+MAX_SESIONES_MOSTRADAS = 10
+CAMPOS_DE_USO = ("entrada", "salida", "cache_escritura", "cache_lectura")
+
+
+def clave_del_principal(sesion):
+    return f"{PRINCIPAL}:{sesion}"
 
 
 def _tramo_nuevo(clave, evento):
     return {
         "clave": clave,
+        "sesion": evento.get("sesion", ""),
         "agente": evento.get("agente") or PRINCIPAL,
         "inicio": evento["ts"],
         "fin": None,
@@ -64,7 +71,8 @@ ACCIONES = {
 
 
 def _aplicar(tramos, evento):
-    clave = evento.get("agente_id") or PRINCIPAL
+    # Cada sesión tiene su agente principal: si no, al terminar una sacaría también al de la otra.
+    clave = evento.get("agente_id") or clave_del_principal(evento.get("sesion", ""))
     tramo = tramos.setdefault(clave, _tramo_nuevo(clave, evento))
     ACCIONES.get(evento["tipo"], lambda *_: None)(tramo, evento)
     tramo["ultima"] = max(tramo["ultima"], evento["ts"])
@@ -81,9 +89,9 @@ def clasificar_estado(tramo, ahora):
     reposo = (ahora - tramo["ultima"]) / MILISEGUNDOS
     if tramo["fin"] is not None:
         return "salio"
-    if tramo["clave"] == PRINCIPAL and reposo <= SEGUNDOS_DE_ACTIVIDAD:
+    if tramo["agente"] == PRINCIPAL and reposo <= SEGUNDOS_DE_ACTIVIDAD:
         return "activo"
-    if tramo["clave"] == PRINCIPAL:
+    if tramo["agente"] == PRINCIPAL:
         return "esperando"
     if reposo > SEGUNDOS_SIN_SALIDA:
         return "sin_salida"
@@ -100,7 +108,8 @@ def resumir(eventos, ahora):
     return {
         "ahora": ahora,
         "tramos": tramos,
-        "ultimos": eventos[-MAX_EVENTOS_MOSTRADOS:],
+        # Los hooks en segundo plano pueden escribir algo tarde: el registro va por hora, no por orden de escritura.
+        "ultimos": sorted(eventos, key=lambda evento: evento["ts"])[-MAX_EVENTOS_MOSTRADOS:],
         "totales": {
             "dentro": len(dentro),
             "entradas": _contar(eventos, "agent.start"),
@@ -109,7 +118,61 @@ def resumir(eventos, ahora):
             "herramientas": _contar(eventos, "tool.invoked"),
             "aprobaciones": _contar(eventos, "approval.granted"),
         },
+        "sesiones": resumir_sesiones(eventos),
     }
+
+
+def _sesion_nueva(evento):
+    return {"sesion": evento["sesion"], "inicio": evento["ts"], "fin": None, "ultima": evento["ts"], "agentes": 0, "herramientas": 0,
+            "bloqueos": 0, "aprobaciones": 0, "uso": {}, "coste_estimado_usd": None}  # fmt: skip
+
+
+def _sumar(sesion, campo):
+    sesion[campo] += 1
+
+
+def _apuntar_uso(sesion, evento):
+    sesion["uso"][evento["modelo"]] = {campo: evento[campo] for campo in ("mensajes", *CAMPOS_DE_USO)}
+
+
+def _apuntar_coste(sesion, evento):
+    sesion["coste_estimado_usd"] = evento["usd"]
+
+
+def _abrir(sesion, evento):
+    sesion["fin"] = None
+
+
+def _cerrar(sesion, evento):
+    sesion["fin"] = evento["ts"]
+
+
+# Cada medida de uso es el total de la sesión hasta ese momento: manda la última de cada modelo.
+ACCIONES_DE_SESION = {
+    "session.start": _abrir,
+    "session.end": _cerrar,
+    "agent.start": lambda sesion, _: _sumar(sesion, "agentes"),
+    "tool.invoked": lambda sesion, _: _sumar(sesion, "herramientas"),
+    "tool.blocked": lambda sesion, _: _sumar(sesion, "bloqueos"),
+    "approval.granted": lambda sesion, _: _sumar(sesion, "aprobaciones"),
+    "session.usage": _apuntar_uso,
+    "session.cost_estimate": _apuntar_coste,
+}
+
+
+def _totalizar(sesion):
+    tokens = {campo: sum(uso[campo] for uso in sesion["uso"].values()) for campo in CAMPOS_DE_USO}
+    return {**sesion, "tokens": tokens, "modelos": sorted(sesion["uso"])}
+
+
+def resumir_sesiones(eventos):
+    sesiones = {}
+    for evento in eventos:
+        sesion = sesiones.setdefault(evento["sesion"], _sesion_nueva(evento))
+        ACCIONES_DE_SESION.get(evento["tipo"], lambda *_: None)(sesion, evento)
+        sesion["ultima"] = max(sesion["ultima"], evento["ts"])
+    recientes = sorted(sesiones.values(), key=lambda sesion: sesion["inicio"], reverse=True)[:MAX_SESIONES_MOSTRADAS]
+    return [_totalizar(sesion) for sesion in recientes]
 
 
 def calcular_estado(raiz):

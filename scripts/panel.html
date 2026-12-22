@@ -59,6 +59,12 @@
   .fila.bloqueo { background: color-mix(in srgb, var(--bloqueo) 10%, transparent); }
   .opcion { font-size: 13px; color: var(--suave); display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
   footer { margin-top: 28px; color: var(--suave); font-size: 12px; }
+  .tabla { width: 100%; border-collapse: collapse; background: var(--tarjeta); border: 1px solid var(--linea); border-radius: 12px; overflow: hidden; font-size: 14px; }
+  .tabla th, .tabla td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--linea); vertical-align: top; }
+  .tabla th { color: var(--suave); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+  .tabla td.numero { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tabla .suave { color: var(--suave); font-size: 12px; }
+  .desplazable { overflow-x: auto; }
 </style>
 </head>
 <body>
@@ -76,11 +82,14 @@
   <h2>Línea de tiempo · últimos 30 minutos</h2>
   <div class="lineas" id="lineas"></div>
 
+  <h2>Sesiones</h2>
+  <div class="desplazable" id="sesiones"></div>
+
   <h2>Registro</h2>
   <label class="opcion"><input type="checkbox" id="ver-herramientas"> Mostrar también cada llamada a una herramienta</label>
   <div class="registro" id="registro"></div>
 
-  <footer>Solo se guardan metadatos (quién, qué herramienta, cuándo). Nunca el comando ni lo que devuelve. Datos en <code>.guardrails/eventos.jsonl</code>.</footer>
+  <footer>Solo se guardan metadatos: quién, qué herramienta, cuándo y cuántos tokens. Nunca el comando ni lo que devuelve. Los tokens son los que devolvió el proveedor, contados al terminar cada respuesta. El coste es la estimación de Claude Code a precio de lista, que guarda al cerrar cada tramo de la sesión: con una suscripción no es lo que pagas. Datos en <code>.guardrails/eventos.jsonl</code>.</footer>
 </main>
 
 <script>
@@ -104,6 +113,8 @@ const DESCRIPCIONES = {
   "approval.denied": (e) => ["✖", `Rechazado ${e.regla} (${e.huella})`],
   "approval.used": (e, quien) => ["✔", `${quien} usa la aprobación de ${e.regla} (${e.huella})`],
   "check.executed": (e) => ["☑", `Comprobación del fallo ${e.fallo_id} (${e.nivel}): ${e.resultado}`],
+  "session.usage": (e) => ["Σ", `Uso de ${e.modelo}: ${tokens(e.salida)} de salida en ${e.mensajes} respuestas`],
+  "session.cost_estimate": (e) => ["$", `Coste estimado por Claude Code: ${dolares(e.usd)}`],
 };
 
 const el = (etiqueta, clase, texto) => {
@@ -112,13 +123,35 @@ const el = (etiqueta, clase, texto) => {
   if (texto !== undefined) nodo.textContent = texto;
   return nodo;
 };
-const nombreDe = (tramo) => (tramo.agente === PRINCIPAL ? "Claude (principal)" : tramo.agente);
+const nombreDe = (tramo) => {
+  if (tramo.agente !== PRINCIPAL) return tramo.agente;
+  return `Claude (principal · ${tramo.sesion})`;
+};
 const hora = (ms) => new Date(ms).toLocaleTimeString("es-ES");
 const duracion = (ms) => {
   const total = Math.max(0, Math.round(ms / 1000));
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 };
 const reemplazar = (id, hijos) => document.getElementById(id).replaceChildren(...hijos);
+const UNIDADES = [[1e6, "M"], [1e3, "k"]];
+const tokens = (cantidad) => {
+  const [divisor, letra] = UNIDADES.find(([limite]) => cantidad >= limite) ?? [1, ""];
+  return `${(cantidad / divisor).toLocaleString("es-ES", { maximumFractionDigits: 1 })}${letra && " " + letra}`;
+};
+const dolares = (usd) => {
+  if (usd === null) return "—";
+  return `${usd.toLocaleString("es-ES", { maximumFractionDigits: 2 })} $ estimado`;
+};
+const marcaDeCurso = (sesion) => {
+  if (sesion.fin !== null) return "";
+  return " (en curso)";
+};
+const notaDeCoste = (sesion) => {
+  const modelos = sesion.modelos.join(", ");
+  if (sesion.fin !== null || sesion.coste_estimado_usd === null) return modelos;
+  return `${modelos} · sin el tramo en curso`;
+};
+const DE_USO = ["session.usage", "session.cost_estimate"];
 
 function pintarContadores(totales) {
   const datos = [
@@ -170,7 +203,7 @@ function pintarLineas(estado) {
 
 function pintarRegistro(estado) {
   const verHerramientas = document.getElementById("ver-herramientas").checked;
-  const filas = estado.ultimos.filter((e) => verHerramientas || e.tipo !== "tool.invoked").reverse();
+  const filas = estado.ultimos.filter((e) => !DE_USO.includes(e.tipo) && (verHerramientas || e.tipo !== "tool.invoked")).reverse();
   if (!filas.length) return reemplazar("registro", [el("div", "vacio", "Sin eventos todavía. Lanza un agente y aparecerá aquí.")]);
   reemplazar("registro", filas.map((evento) => {
     const [icono, texto] = DESCRIPCIONES[evento.tipo](evento, nombreDe(evento));
@@ -178,6 +211,33 @@ function pintarRegistro(estado) {
     fila.append(el("time", "", hora(evento.ts)), el("span", "", icono), el("span", "", texto));
     return fila;
   }));
+}
+
+function filaDeSesion(sesion, ahora) {
+  const fila = el("tr");
+  const t = sesion.tokens;
+  const celdas = [
+    [`${hora(sesion.inicio)}${marcaDeCurso(sesion)}`, sesion.sesion],
+    [duracion((sesion.fin ?? ahora) - sesion.inicio), ""],
+    [`${sesion.agentes} · ${sesion.herramientas} · ${sesion.bloqueos} · ${sesion.aprobaciones}`, ""],
+    [`${tokens(t.entrada + t.cache_escritura)} nuevos · ${tokens(t.cache_lectura)} de caché`, `${tokens(t.salida)} de salida`],
+    [dolares(sesion.coste_estimado_usd), notaDeCoste(sesion)],
+  ];
+  fila.append(...celdas.map(([principal, debajo]) => {
+    const celda = el("td", "numero", principal);
+    if (debajo) celda.append(el("div", "suave", debajo));
+    return celda;
+  }));
+  return fila;
+}
+
+function pintarSesiones(estado) {
+  if (!estado.sesiones.length) return reemplazar("sesiones", [el("div", "vacio", "Sin sesiones todavía.")]);
+  const tabla = el("table", "tabla");
+  const cabecera = el("tr");
+  ["Empieza", "Duración", "Subagentes · herramientas · bloqueos · aprobaciones", "Tokens", "Coste"].forEach((texto) => cabecera.append(el("th", "", texto)));
+  tabla.append(cabecera, ...estado.sesiones.map((sesion) => filaDeSesion(sesion, estado.ahora)));
+  reemplazar("sesiones", [tabla]);
 }
 
 function marcarConexion(conectado) {
@@ -193,6 +253,7 @@ async function refrescar() {
     pintarContadores(estado.totales);
     pintarTarjetas(estado);
     pintarLineas(estado);
+    pintarSesiones(estado);
     pintarRegistro(estado);
     marcarConexion(true);
   } catch (fallo) {

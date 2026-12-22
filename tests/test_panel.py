@@ -20,6 +20,7 @@ AHORA = 1_800_000_000_000
 SEGUNDO = 1000
 MINUTO = 60 * SEGUNDO
 HAY_NODE = shutil.which("node") is not None
+PRINCIPAL_DE_S1 = panel.clave_del_principal("s1")
 
 
 def evento(nombre, segundos_antes, agente=panel.PRINCIPAL, agente_id="", **extra):
@@ -58,18 +59,28 @@ class PruebasDeQuienEstaDentro(unittest.TestCase):
         ]
         resumen = panel.resumir(eventos, AHORA)
         self.assertEqual((tramo_de(resumen, "a3")["herramientas"], tramo_de(resumen, "a3")["bloqueos"]), (2, 1))
-        self.assertEqual(tramo_de(resumen, panel.PRINCIPAL)["herramientas"], 1)
+        self.assertEqual(tramo_de(resumen, PRINCIPAL_DE_S1)["herramientas"], 1)
         self.assertEqual((resumen["totales"]["bloqueos"], resumen["totales"]["herramientas"]), (1, 3))
 
     def test_el_principal_esta_activo_si_acaba_de_hacer_algo_y_esperando_si_no(self):
         reciente = panel.resumir([evento("tool.invoked", 5)], AHORA)
         antiguo = panel.resumir([evento("tool.invoked", 120)], AHORA)
-        self.assertEqual(tramo_de(reciente, panel.PRINCIPAL)["estado"], "activo")
-        self.assertEqual(tramo_de(antiguo, panel.PRINCIPAL)["estado"], "esperando")
+        self.assertEqual(tramo_de(reciente, PRINCIPAL_DE_S1)["estado"], "activo")
+        self.assertEqual(tramo_de(antiguo, PRINCIPAL_DE_S1)["estado"], "esperando")
 
     def test_terminar_la_sesion_saca_al_principal(self):
         eventos = [evento("tool.invoked", 30), evento("session.end", 5)]
-        self.assertEqual(tramo_de(panel.resumir(eventos, AHORA), panel.PRINCIPAL)["estado"], "salio")
+        self.assertEqual(tramo_de(panel.resumir(eventos, AHORA), PRINCIPAL_DE_S1)["estado"], "salio")
+
+    def test_terminar_una_sesion_no_saca_al_principal_de_otra(self):
+        eventos = [evento("tool.invoked", 300), {**evento("session.start", 60), "sesion": "s2"}, {**evento("session.end", 5), "sesion": "s2"}]
+        resumen = panel.resumir(eventos, AHORA)
+        self.assertEqual(tramo_de(resumen, PRINCIPAL_DE_S1)["estado"], "esperando")
+        self.assertEqual(tramo_de(resumen, panel.clave_del_principal("s2"))["estado"], "salio")
+
+    def test_el_registro_va_por_hora_aunque_se_escriba_tarde(self):
+        eventos = [evento("session.end", 5), evento("session.checkpoint", 30)]
+        self.assertEqual([e["tipo"] for e in panel.resumir(eventos, AHORA)["ultimos"]], ["session.checkpoint", "session.end"])
 
     def test_solo_se_muestran_los_ultimos_eventos(self):
         eventos = [evento("tool.invoked", 1000 - n) for n in range(panel.MAX_EVENTOS_MOSTRADOS + 25)]
