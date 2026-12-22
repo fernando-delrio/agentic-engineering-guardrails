@@ -1,8 +1,10 @@
 # Agentic Engineering Guardrails
 
-[![CI](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml/badge.svg)](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml) [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE)
+[![CI](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml/badge.svg)](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml) [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE) [![Versión](https://img.shields.io/badge/versi%C3%B3n-0.9.0-informational.svg)](CHANGELOG.md) [![Suite](https://img.shields.io/badge/suite-39%2F39-brightgreen.svg)](evals/ultimo-resultado.json) [![Plugin de Claude Code](https://img.shields.io/badge/plugin-Claude%20Code-d97757.svg)](https://code.claude.com/docs/en/plugins)
 
 **Un fallo arreglado sin comprobación sigue abierto.** Este plugin de Claude Code convierte los fallos reales de un proyecto en comprobaciones que se ejecutan, y demuestra que saltan si el fallo vuelve. La IA ejecuta; las decisiones son de una persona.
+
+![Demo: el hook bloquea git push; npm publish espera a «aprobar cbb3fef2», pasa una vez y vuelve a bloquearse](assets/demo-hooks.svg)
 
 > **In English.** A Claude Code plugin that keeps humans in charge of AI coding agents and turns every agent mistake into a test.
 > - **Blocks** `git add`, `commit` and `push` for the agent and its subagents, with a test suite of known bypasses.
@@ -18,6 +20,40 @@
 - **Comprueba:** ejecuta la prueba de cada fallo aprendido y, con `--romper`, reintroduce el fallo para ver si la prueba lo detecta.
 - **Se prueba a sí mismo:** los errores de los agentes se convierten en pruebas del arnés, y 13 tareas con trampas miden si un cambio los hace trabajar peor.
 - **Mejora:** junta las señales del arnés, propone un cambio, espera la aprobación de una persona y solo lo conserva si la medida lo respalda.
+
+## Cómo trabaja
+
+Los agentes se relevan, uno cada vez, y tú apruebas entre fases. Los hooks vigilan todo el camino, y cada error se convierte en una prueba.
+
+```mermaid
+flowchart TB
+    subgraph especificar [1. Especificar]
+        direction LR
+        idea([Tarea nueva]) --> planner["planner<br/>spec en EARS"]
+        planner --> revision["reviewer<br/>revisa la spec"]
+        revision --> apruebaSpec{{"✋ apruebas la spec"}}
+    end
+    subgraph construir [2. Construir]
+        direction LR
+        tareas["plan y tareas"] --> apruebaPlan{{"✋ apruebas el plan"}}
+        apruebaPlan --> implementer["implementer<br/>una tarea y para"]
+        implementer --> validacion["reviewer<br/>RF por RF"]
+        validacion --> git(["tú haces commit y push"])
+    end
+    subgraph aprender [3. Aprender]
+        direction LR
+        incidente["un agente se equivoca"] --> prueba["incidente<br/>con su prueba"]
+        prueba --> suite["suite<br/>13 tareas con trampas"]
+    end
+    hooks[["hooks: Git bloqueado y acciones con huella"]]
+    especificar --> construir
+    hooks -. vigilan .-> construir
+    construir -.-> aprender
+    classDef persona fill:#fbbf24,stroke:#b45309,color:#111111
+    classDef guardia fill:#0f172a,stroke:#4ade80,color:#e2e8f0
+    class apruebaSpec,apruebaPlan,git persona
+    class hooks,incidente,prueba,suite guardia
+```
 
 ## Pruébalo
 
@@ -109,9 +145,22 @@ La idea central: **un fallo arreglado sin comprobación sigue abierto.** Cada en
 { "acciones_sensibles": [{ "nombre": "publicar-paquete", "patron": "\\bnpm\\s+publish\\b" }] }
 ```
 
-1. El agente lo intenta, el hook lo bloquea y te enseña la acción con su huella.
-2. Escribes `aprobar 73643857` en el chat, o `rechazar 73643857`.
-3. El agente repite la misma llamada y pasa **una vez**.
+```mermaid
+sequenceDiagram
+    participant A as Agente
+    participant H as Hooks de guardrails
+    actor T as Tú
+    A->>H: npm publish
+    H-->>T: acción pendiente, con su huella 73643857
+    H-->>A: bloqueado hasta que la persona apruebe
+    T->>H: aprobar 73643857
+    A->>H: npm publish, la misma llamada
+    H-->>A: pasa una vez
+    A->>H: npm publish
+    H-->>A: bloqueado otra vez, el permiso ya se gastó
+```
+
+Para negarla, escribe `rechazar 73643857`.
 
 La huella cubre la sesión, la herramienta, sus parámetros, la carpeta y la rama. Si cambia algo o pasan 15 minutos, se vuelve a bloquear. El agente no puede escribir la aprobación, mandarse el mensaje que la concede ni quitar la regla.
 
@@ -196,6 +245,7 @@ printf '%s' '{"tool_input":{"command":"git status"}}' | node hooks/bloquear-git.
 
 ```text
 .claude-plugin/        plugin.json y marketplace.json
+assets/                demo-hooks.svg, la demo del README
 hooks/                 hooks.json, bloquear-git.js, exigir-aprobacion.js, aprobar.js, registrar-evento.js, medir-uso.js y el contrato (EVENTOS.md, evento.schema.json)
 commands/              arranque.md, cierre.md, auditar.md, comprobar.md, escalera.md, mejorar.md, panel.md, fallo.md, incidente.md y suite.md
 agents/                planner.md, implementer.md y reviewer.md

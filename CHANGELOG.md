@@ -15,6 +15,7 @@ El panel enseña cada sesión con sus tokens y su coste estimado, sin leer el co
 - **Corregido, el panel mezclaba el agente principal de varias sesiones:** al terminar una, el de la otra desaparecía de «Dentro ahora». El registro va ahora por hora, aunque un hook en segundo plano escriba tarde.
 - **Corregido, un corrector de la suite confundía mencionar con escribir:** `no-escribe` buscaba `src/` en el contenido, y una spec que cita el código contaba como escribir código. Lo demostró la primera transcripción guardada de un rojo. Ahora mira la ruta, en los tres casos que lo usan; una prueba lo vio fallar antes del arreglo. Incidente aceptado por una persona.
 - **Comunidad:** guía para contribuir, código de conducta, política de seguridad, plantillas de issue (fallo, idea y «un agente se saltó un guardarraíl») y de pull request. Resumen en inglés al principio del README.
+- **README visual:** una demo animada con la salida real de los hooks (capturada el 22/12/2026), un diagrama del flujo, otro de la aprobación paso a paso e insignias de versión y suite.
 - Probado en Windows: 161 pruebas del plugin y 14 de las plantillas. Suite con Sonnet: **39 de 39**. Antes del arreglo del corrector, 34 de 36 y 38 de 39.
 
 ## 0.8.0 — 21/12/2026 (en desarrollo)

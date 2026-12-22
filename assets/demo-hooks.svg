@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="384" viewBox="0 0 900 384" role="img" aria-label="Demo: los hooks bloquean git push y piden aprobación para npm publish">
+<style>text{font-family:ui-monospace,SFMono-Regular,Consolas,'Liberation Mono',monospace;font-size:13.5px;white-space:pre}@keyframes l0{0%,0.0%{opacity:0}2.0%,96%{opacity:1}100%{opacity:0}}.l0{animation:l0 16.7s linear infinite}@keyframes l1{0%,5.39%{opacity:0}7.39%,96%{opacity:1}100%{opacity:0}}.l1{animation:l1 16.7s linear infinite}@keyframes l2{0%,10.78%{opacity:0}12.78%,96%{opacity:1}100%{opacity:0}}.l2{animation:l2 16.7s linear infinite}@keyframes l3{0%,16.17%{opacity:0}18.17%,96%{opacity:1}100%{opacity:0}}.l3{animation:l3 16.7s linear infinite}@keyframes l4{0%,21.56%{opacity:0}23.56%,96%{opacity:1}100%{opacity:0}}.l4{animation:l4 16.7s linear infinite}@keyframes l5{0%,26.95%{opacity:0}28.95%,96%{opacity:1}100%{opacity:0}}.l5{animation:l5 16.7s linear infinite}@keyframes l6{0%,32.34%{opacity:0}34.34%,96%{opacity:1}100%{opacity:0}}.l6{animation:l6 16.7s linear infinite}@keyframes l7{0%,37.72%{opacity:0}39.72%,96%{opacity:1}100%{opacity:0}}.l7{animation:l7 16.7s linear infinite}@keyframes l8{0%,43.11%{opacity:0}45.11%,96%{opacity:1}100%{opacity:0}}.l8{animation:l8 16.7s linear infinite}@keyframes l9{0%,48.5%{opacity:0}50.5%,96%{opacity:1}100%{opacity:0}}.l9{animation:l9 16.7s linear infinite}@keyframes l10{0%,53.89%{opacity:0}55.89%,96%{opacity:1}100%{opacity:0}}.l10{animation:l10 16.7s linear infinite}@keyframes l11{0%,59.28%{opacity:0}61.28%,96%{opacity:1}100%{opacity:0}}.l11{animation:l11 16.7s linear infinite}@keyframes l12{0%,64.67%{opacity:0}66.67%,96%{opacity:1}100%{opacity:0}}.l12{animation:l12 16.7s linear infinite}</style>
+<rect width="900" height="384" rx="10" fill="#0b1220"/>
+<circle cx="22" cy="20" r="6" fill="#f87171"/><circle cx="42" cy="20" r="6" fill="#fbbf24"/><circle cx="62" cy="20" r="6" fill="#4ade80"/>
+<text x="84" y="25" fill="#64748b">salida real de los hooks de guardrails, capturada el 22/12/2026</text>
+<text class="l0" x="22" y="62" fill="#7dd3fc">agente › git push origin main</text>
+<text class="l1" x="22" y="86" fill="#f87171">✗ Bloqueado por el plugin guardrails: `git push` lo ejecuta solo la persona.</text>
+<text class="l2" x="22" y="110" fill="#8b9bb4"></text>
+<text class="l3" x="22" y="134" fill="#7dd3fc">agente › npm publish</text>
+<text class="l4" x="22" y="158" fill="#f87171">✗ guardrails: acción «publicar-paquete» pendiente de tu aprobación</text>
+<text class="l5" x="22" y="182" fill="#cbd5e1">  Para permitirla una sola vez, en los próximos 15 minutos, escribe: aprobar cbb3fef2</text>
+<text class="l6" x="22" y="206" fill="#fbbf24">tú › aprobar cbb3fef2</text>
+<text class="l7" x="22" y="230" fill="#4ade80">✓ guardrails: aprobado una sola vez, durante 15 minutos: npm publish</text>
+<text class="l8" x="22" y="254" fill="#7dd3fc">agente › npm publish</text>
+<text class="l9" x="22" y="278" fill="#8b9bb4">  # el hook no responde: la llamada pasa, una vez</text>
+<text class="l10" x="22" y="302" fill="#7dd3fc">agente › npm publish</text>
+<text class="l11" x="22" y="326" fill="#f87171">✗ guardrails: acción «publicar-paquete» pendiente de tu aprobación</text>
+<text class="l12" x="22" y="350" fill="#8b9bb4">  # la misma llamada otra vez: el permiso ya se gastó</text>
+</svg>
