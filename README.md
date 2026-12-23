@@ -2,11 +2,12 @@
 
 [![CI](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml/badge.svg)](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml) [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE) [![Versión](https://img.shields.io/badge/versi%C3%B3n-0.10.0-informational.svg)](CHANGELOG.md) [![Suite](https://img.shields.io/badge/suite-39%2F39-brightgreen.svg)](evals/ultimo-resultado.json) [![Plugin de Claude Code](https://img.shields.io/badge/plugin-Claude%20Code-d97757.svg)](https://code.claude.com/docs/en/plugins)
 
-**Un fallo arreglado sin comprobación sigue abierto.** Este plugin de Claude Code convierte los fallos reales de un proyecto en comprobaciones que se ejecutan, y demuestra que saltan si el fallo vuelve. La IA ejecuta; las decisiones son de una persona.
+**Que tu agente no repita el error que le corregiste la semana pasada, y saber si lo ha conseguido.** Este plugin de Claude Code busca en tus propias sesiones los errores que se repiten. Tú lees y anotas el primero, la lección entra sola en la sesión siguiente y el plugin mide si el error vuelve. La IA ejecuta; las decisiones son de una persona.
 
 ![Demo: el hook bloquea git push; npm publish espera a «aprobar cbb3fef2», pasa una vez y vuelve a bloquearse](assets/demo-hooks.svg)
 
 > **In English.** A Claude Code plugin that keeps humans in charge of AI coding agents and turns every agent mistake into a test.
+> - **Learns from its own sessions:** finds the errors that repeat across your Claude Code transcripts without showing their content, you annotate the first error, a hook feeds the lesson into the next session, and the improvement loop measures whether it comes back.
 > - **Blocks** `git add`, `commit` and `push` for the agent and its subagents, with a test suite of known bypasses.
 > - **Approves an action, not a tool:** a sensitive call waits for `aprobar <fingerprint>` in the chat, valid once, for 15 minutes, for that exact call.
 > - **Turns failures into checks** and proves each check fails when the failure comes back.
@@ -15,6 +16,7 @@
 >
 > Not a sandbox. Docs in Spanish; [contributions](CONTRIBUTING.md) welcome in either language.
 
+- **Aprende de tus sesiones:** `/guardrails:trazas` encuentra los errores que se repiten en tus transcripciones, sin enseñar nada de su contenido. Tú anotas el primer error, el hook `lecciones` lo recuerda en la sesión siguiente y `/guardrails:mejorar` mide si vuelve.
 - **Bloquea:** un hook impide que un agente haga `git add`, `commit` o `push`, con una suite de las formas conocidas de esquivarlo.
 - **Pide permiso para una acción, no para una herramienta:** lo que marques como sensible espera a que escribas `aprobar HUELLA`. Vale una vez, 15 minutos y solo para esa llamada exacta.
 - **Comprueba:** ejecuta la prueba de cada fallo aprendido y, con `--romper`, reintroduce el fallo para ver si la prueba lo detecta.
@@ -23,7 +25,7 @@
 
 ## Cómo trabaja
 
-Los agentes se relevan, uno cada vez, y tú apruebas entre fases. Los hooks vigilan todo el camino, y cada error se convierte en una prueba.
+Los agentes se relevan, uno cada vez, y tú apruebas entre fases. Los hooks vigilan todo el camino. Lo que falla en las sesiones vuelve como lección a la siguiente, y lo que no puede volver se convierte en una prueba.
 
 ```mermaid
 flowchart TB
@@ -40,10 +42,13 @@ flowchart TB
         implementer --> validacion["reviewer<br/>RF por RF"]
         validacion --> git(["tú haces commit y push"])
     end
-    subgraph aprender [3. Aprender]
+    subgraph aprender [3. Aprender de las sesiones]
         direction LR
-        incidente["un agente se equivoca"] --> prueba["incidente<br/>con su prueba"]
-        prueba --> suite["suite<br/>13 tareas con trampas"]
+        trazas["trazas<br/>errores que se repiten"] --> anotas{{"✋ lees y anotas<br/>el primer error"}}
+        anotas --> leccion["hook lecciones<br/>entra en la sesión siguiente"]
+        leccion --> mide["mejorar<br/>¿vuelve en 3 sesiones?"]
+        mide -.-> trazas
+        anotas --> prueba["incidente con su prueba<br/>y suite de 13 trampas"]
     end
     hooks[["hooks: Git bloqueado y acciones con huella"]]
     especificar --> construir
@@ -51,8 +56,8 @@ flowchart TB
     construir -.-> aprender
     classDef persona fill:#fbbf24,stroke:#b45309,color:#111111
     classDef guardia fill:#0f172a,stroke:#4ade80,color:#e2e8f0
-    class apruebaSpec,apruebaPlan,git persona
-    class hooks,incidente,prueba,suite guardia
+    class apruebaSpec,apruebaPlan,git,anotas persona
+    class hooks,trazas,leccion,mide,prueba guardia
 ```
 
 ## Pruébalo
@@ -73,6 +78,20 @@ Reinicia Claude Code y, en tu proyecto, lanza `/guardrails:auditar`. Salida real
 
 0 fallos, 2 avisos.
 ```
+
+Y `/guardrails:trazas` sobre las sesiones de ese mismo proyecto (salida real del 23/12/2026, resumida y con la ruta acortada):
+
+```text
+Trazas en ~/.claude/projects/…: 101 señales en 11 sesiones, 13 patrones que se repiten.
+
+[a4dcabb3] Bash: orden_fallida — 15 veces en 9 sesiones; leer ad007b76/agent-aadd1dd91c9a8e6ed:99, d13797ff/agent-a54e5551008a0cfeb:130, 71da30c7:985
+    Qué hacer: Puede ser un fallo del producto o un rojo buscado a propósito: léelo y, si es un fallo real, /guardrails:fallo.
+
+[e8284aec] Bash: ruta_inexistente — 12 veces en 5 sesiones; leer d13797ff:124, 77c5164b/agent-aa1fe503cb3122d8f:172, c1c850c1:5352
+    Qué hacer: Le falta saber algo del entorno: escribe en AGENTS.md la ruta, la orden o la herramienta buena.
+```
+
+Ni una palabra de lo que dijeron el agente o la persona: solo la clase del error, la herramienta y dónde mirar.
 
 Versión **0.10.0**, en desarrollo. [Cambios](CHANGELOG.md) · [Cómo citarlo](CITATION.cff) · Cómo se escribe el código lo dice otro plugin, [readfirst](https://github.com/fernando-delrio/readfirst); este dice cómo se trabaja con los agentes.
 
