@@ -1,5 +1,5 @@
 ---
-description: Mejora el propio arnés con pruebas. Junta las señales (auditor, incidentes abiertos, fallos pendientes, bloqueos repetidos, pruebas sin demostrar y reglas en prosa), propone una mejora, espera la aprobación de una persona y solo la conserva si la medida lo respalda.
+description: Mejora el propio arnés con pruebas. Junta las señales (auditor, incidentes abiertos, fallos pendientes, bloqueos repetidos, errores repetidos en las transcripciones, pruebas sin demostrar y reglas en prosa), propone una mejora, espera la aprobación de una persona y solo la conserva si la medida lo respalda.
 argument-hint: "[ruta del repositorio]"
 ---
 
@@ -26,7 +26,7 @@ El arnés no se cambia solo: detecta, propone y mide solo. Decide una persona. A
    python "${CLAUDE_PLUGIN_ROOT}/scripts/mejorar.py" --cerrar
    ```
    - **Se conserva:** la señal ha desaparecido y nada ha empeorado.
-   - **Sigue abierta:** dice qué falta. Una mejora por bloqueos necesita tres sesiones nuevas sin que se repita.
+   - **Sigue abierta:** dice qué falta. Una mejora por bloqueos o por trazas necesita tres sesiones nuevas sin que se repita.
    - **No se conserva:** algo ha empeorado. Enseña el cambio que hay que deshacer y queda anotado para no repetirlo.
 6. Si la persona dice que no, descártala con su motivo: `--descartar ID --persona NOMBRE --motivo "…"`. No se vuelve a proponer.
 

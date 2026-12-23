@@ -24,16 +24,19 @@ import comprobar  # noqa: E402
 import escalera  # noqa: E402
 import eventos as registro_de_eventos  # noqa: E402
 import incidentes  # noqa: E402
+import trazas  # noqa: E402
 
 REGISTRO = Path(".guardrails") / "mejoras.jsonl"
 CONTROL, INCIDENTE, PENDIENTE = "control", "incidente", "pendiente"
-BLOQUEO, DEMOSTRAR, REGLA = "bloqueo", "demostrar", "regla"
-ORIGENES_POR_URGENCIA = (CONTROL, INCIDENTE, PENDIENTE, BLOQUEO, DEMOSTRAR, REGLA)
+BLOQUEO, TRAZA, DEMOSTRAR, REGLA = "bloqueo", "traza", "demostrar", "regla"
+ORIGENES_POR_URGENCIA = (CONTROL, INCIDENTE, PENDIENTE, BLOQUEO, TRAZA, DEMOSTRAR, REGLA)
 PROPUESTAS = {
     CONTROL: "Corrige lo que señala el auditor.",
     INCIDENTE: "Arregla el arnés hasta verlo en verde y pide a una persona que lo acepte.",
     PENDIENTE: "Escribe la prueba que falta, mírala fallar sin el arreglo y cítala en `Comprobación:`.",
     BLOQUEO: "El agente choca una y otra vez con el hook: aclara la instrucción que lo lleva a intentarlo.",
+    TRAZA: "Un error se repite en las transcripciones: lee las líneas citadas, anota el primer error del agente "
+    "y corrige la instrucción, la skill o el hook que lo provoca.",
     DEMOSTRAR: "Añade `Rompe:` para demostrar que la prueba detecta el fallo si vuelve.",
     REGLA: "Convierte la regla en una prueba, un linter o un hook, y cítalo en `AGENTS.md`.",
 }
@@ -155,12 +158,30 @@ def _de_bloqueos(raiz, registro):
     return mejoras
 
 
+def _mejora_de_traza(clave, senales, decisiones):
+    mejora = crear_mejora(TRAZA, clave)
+    desde = decisiones.get(mejora.id, {}).get("ts", 0)
+    recientes = trazas.agrupar([senal for senal in senales if senal.ts > desde])
+    patron = next((candidato for candidato in recientes if candidato.clave == clave), None)
+    if not patron:
+        return None
+    return mejora._replace(detalle=trazas.describir(patron))
+
+
+def _de_trazas(raiz, registro):
+    senales, decisiones = trazas.leer_senales(raiz), ultimas_decisiones(registro)
+    claves_del_arnes = [p.clave for p in trazas.agrupar(senales) if p.destino in trazas.DESTINOS_DEL_ARNES]
+    mejoras = [_mejora_de_traza(clave, senales, decisiones) for clave in claves_del_arnes]
+    return [mejora for mejora in mejoras if mejora]
+
+
 def detectar(raiz, registro):
     encontradas = [
         *_de_controles(raiz),
         *_de_incidentes(raiz),
         *_de_pendientes(raiz),
         *_de_bloqueos(raiz, registro),
+        *_de_trazas(raiz, registro),
         *_de_comprobaciones_sin_demostrar(raiz),
         *_de_reglas(raiz),
     ]
@@ -191,15 +212,27 @@ def comparar(antes, ahora):
     ]
 
 
-def _falta_en_bloqueo(raiz, abierta):
-    posteriores = [evento for evento in registro_de_eventos.leer_eventos(raiz) if evento["ts"] > abierta["ts"]]
-    veces = _bloqueos(posteriores)[abierta["clave"]]
+def _falta_sin_repetirse(veces, sesiones):
     if veces:
         return f"ha vuelto a pasar {veces} vez/veces desde que se empezó"
-    sesiones = len({evento["sesion"] for evento in posteriores})
     if sesiones < MIN_SESIONES_PARA_MEDIR:
         return f"solo hay {sesiones} de {MIN_SESIONES_PARA_MEDIR} sesiones para medirlo"
     return ""
+
+
+def _falta_en_bloqueo(raiz, abierta):
+    posteriores = [evento for evento in registro_de_eventos.leer_eventos(raiz) if evento["ts"] > abierta["ts"]]
+    sesiones = len({evento["sesion"] for evento in posteriores})
+    return _falta_sin_repetirse(_bloqueos(posteriores)[abierta["clave"]], sesiones)
+
+
+def _falta_en_traza(raiz, abierta):
+    posteriores = [s for s in trazas.leer_senales(raiz) if s.ts > abierta["ts"] and trazas.clave_de(s) == abierta["clave"]]
+    return _falta_sin_repetirse(len(posteriores), len(trazas.sesiones_desde(raiz, abierta["ts"])))
+
+
+# Estas señales salen del uso: desaparecen de la lista en cuanto se empiezan, así que se miden con sesiones nuevas.
+FALTA_EN_EL_USO = {BLOQUEO: _falta_en_bloqueo, TRAZA: _falta_en_traza}
 
 
 def _citada(raiz, titulo):
@@ -229,8 +262,9 @@ PRUEBA_FINAL = {PENDIENTE: _falta_que_pase, DEMOSTRAR: _falta_que_detecte}
 
 
 def que_falta(raiz, abierta, ahora):
-    if abierta["origen"] == BLOQUEO:
-        return _falta_en_bloqueo(raiz, abierta)
+    medir_en_el_uso = FALTA_EN_EL_USO.get(abierta["origen"])
+    if medir_en_el_uso:
+        return medir_en_el_uso(raiz, abierta)
     if abierta["id"] in {mejora.id for mejora in detectar(raiz, [])}:
         return "la señal sigue ahí"
     metrica = METRICA_QUE_TIENE_QUE_SUBIR.get(abierta["origen"])

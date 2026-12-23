@@ -1,11 +1,14 @@
 """Pruebas de mejorar.py: qué propone, quién lo aprueba y cuándo se conserva un cambio."""
 
 import json
+import os
 import sys
 import tempfile
 import time
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import mejorar  # noqa: E402
@@ -200,6 +203,71 @@ class PruebasQueEjecutanDeVerdad(ConProyecto):
         (self.raiz / "suma.py").write_bytes(original)
         self._demostrar_con(PRUEBA_BUENA)
         self.assertEqual((self.raiz / "suma.py").read_bytes(), original)
+
+
+def hora_iso(segundos):
+    return datetime.fromtimestamp(time.time() + segundos, timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def editar_sin_leer(identificador, segundos):
+    uso = {"type": "tool_use", "id": identificador, "name": "Edit", "input": {}}
+    error = {"type": "tool_result", "tool_use_id": identificador, "is_error": True, "content": "File has not been read yet."}
+    hora = hora_iso(segundos)
+    return [
+        {"type": "assistant", "timestamp": hora, "message": {"content": [uso]}},
+        {"type": "user", "timestamp": hora, "message": {"content": [error]}},
+    ]
+
+
+class PruebasConTrazas(ConProyecto):
+    def setUp(self):
+        super().setUp()
+        configuracion = tempfile.TemporaryDirectory()
+        self.addCleanup(configuracion.cleanup)
+        nombre = mejorar.trazas.NO_ALFANUMERICO.sub("-", str(self.raiz))
+        self.carpeta = Path(configuracion.name) / mejorar.trazas.CARPETA_DE_PROYECTOS / nombre
+        entorno = mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": configuracion.name})
+        entorno.start()
+        self.addCleanup(entorno.stop)
+
+    def sesion(self, nombre, lineas, segundos=-60):
+        ruta = self.carpeta / f"{nombre}.jsonl"
+        ruta.parent.mkdir(parents=True, exist_ok=True)
+        ruta.write_text("".join(json.dumps(linea, separators=(",", ":")) + "\n" for linea in lineas), encoding="utf-8")
+        momento = time.time() + segundos
+        os.utime(ruta, (momento, momento))
+
+    def test_un_fallo_que_se_repite_en_las_trazas_se_propone(self):
+        self.sesion("uno", editar_sin_leer("a1", -90))
+        self.assertEqual(self.de_origen(mejorar.TRAZA), [])
+        self.sesion("dos", editar_sin_leer("b1", -80))
+        mejora = self.de_origen(mejorar.TRAZA)[0]
+        self.assertEqual(mejora.clave, "Edit: editar_sin_leer")
+        self.assertIn("2 veces en 2 sesiones", mejora.detalle)
+
+    def test_los_rojos_del_producto_no_pasan_al_ciclo_del_arnes(self):
+        uso = {"type": "tool_use", "id": "a1", "name": "Bash", "input": {}}
+        error = {"type": "tool_result", "tool_use_id": "a1", "is_error": True, "content": "Exit code 1"}
+        rojo = [{"type": "assistant", "message": {"content": [uso]}}, {"type": "user", "message": {"content": [error]}}]
+        self.sesion("uno", rojo)
+        self.sesion("dos", rojo)
+        self.assertEqual(self.de_origen(mejorar.TRAZA), [])
+
+    def test_una_traza_se_cierra_con_tres_sesiones_nuevas_sin_que_vuelva(self):
+        self.sesion("uno", editar_sin_leer("a1", -90))
+        self.sesion("dos", editar_sin_leer("b1", -80))
+        self.empezar_la_primera(mejorar.TRAZA)
+        self.assertIn("0 de 3 sesiones", mejorar.cerrar(self.raiz).mensaje)
+        for nombre in ("tres", "cuatro", "cinco"):
+            self.sesion(nombre, [{"type": "user", "timestamp": hora_iso(60), "message": {"content": "hola"}}], segundos=60)
+        self.assertEqual(mejorar.cerrar(self.raiz).codigo, mejorar.HECHO)
+
+    def test_una_traza_que_vuelve_no_se_cierra(self):
+        self.sesion("uno", editar_sin_leer("a1", -90))
+        self.sesion("dos", editar_sin_leer("b1", -80))
+        self.empezar_la_primera(mejorar.TRAZA)
+        self.sesion("tres", editar_sin_leer("c1", 60), segundos=60)
+        self.assertIn("ha vuelto a pasar", mejorar.cerrar(self.raiz).mensaje)
 
 
 if __name__ == "__main__":

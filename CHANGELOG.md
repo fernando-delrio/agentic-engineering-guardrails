@@ -1,5 +1,16 @@
 # Cambios
 
+## 0.10.0 — 23/12/2026 (en desarrollo)
+
+El arnés encuentra solo los errores que se repiten en las sesiones, sin que nadie los apunte. Es la segunda parte de la idea 9 del estudio de futuro: la revisión de trazas.
+
+- **`/guardrails:trazas`** y `scripts/trazas.py`. Lee las transcripciones de Claude Code del proyecto, subagentes incluidos. Clasifica cada error de herramienta con una lista cerrada de once clases (bloqueo de hook, permiso denegado, editar sin leer, ruta inexistente…) y detecta cuándo la persona corrige o interrumpe al agente. Agrupa por herramienta y clase. Un patrón cuenta si sale en dos sesiones o tres veces, y para cada uno da una línea que leer de cada sesión distinta: es la muestra variada que piden Husain y Shankar.
+- **Privacidad:** no enseña ni guarda nada del contenido, solo la clase, la herramienta y `sesión:línea`. Una prueba mete una clave en el error y comprueba que no sale, ni en texto ni en `--json`.
+- **`/guardrails:mejorar` recibe la señal `traza`**, solo con los patrones que dependen del arnés (arnés, método, entorno y correcciones de la persona). Los rojos de pruebas y las excepciones van a `/guardrails:fallo`, porque pueden ser un rojo buscado a propósito. Igual que con los bloqueos, una mejora por trazas se cierra solo tras tres sesiones nuevas sin que el error vuelva.
+- **Corregido antes de publicar, los errores se contaban dos veces:** Claude Code guarda copias del historial en líneas `api-request-blob`, y el primer recuento las sumaba (116 señales en lugar de 97 en un proyecto real). Ahora solo se leen las líneas de la conversación. Una prueba lo vio en rojo antes del arreglo.
+- Probado con un proyecto real de 11 sesiones: 97 señales y 13 patrones. Las dos correcciones detectadas se leyeron a mano y lo eran. Probado también que las pruebas detectan tres roturas hechas a propósito.
+- Probado en Windows: 182 pruebas del plugin, y la norma de código revisada por el agente `conventions-reviewer`, con sus arreglos aplicados (entre ellos, una hora mal escrita en una transcripción ya no para la revisión).
+
 ## 0.9.0 — 22/12/2026 (en desarrollo)
 
 El panel enseña cada sesión con sus tokens y su coste estimado, sin leer el contenido de nada. La suite prueba ya cada fase del flujo SDD.

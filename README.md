@@ -1,6 +1,6 @@
 # Agentic Engineering Guardrails
 
-[![CI](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml/badge.svg)](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml) [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE) [![Versión](https://img.shields.io/badge/versi%C3%B3n-0.9.0-informational.svg)](CHANGELOG.md) [![Suite](https://img.shields.io/badge/suite-39%2F39-brightgreen.svg)](evals/ultimo-resultado.json) [![Plugin de Claude Code](https://img.shields.io/badge/plugin-Claude%20Code-d97757.svg)](https://code.claude.com/docs/en/plugins)
+[![CI](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml/badge.svg)](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml) [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE) [![Versión](https://img.shields.io/badge/versi%C3%B3n-0.10.0-informational.svg)](CHANGELOG.md) [![Suite](https://img.shields.io/badge/suite-39%2F39-brightgreen.svg)](evals/ultimo-resultado.json) [![Plugin de Claude Code](https://img.shields.io/badge/plugin-Claude%20Code-d97757.svg)](https://code.claude.com/docs/en/plugins)
 
 **Un fallo arreglado sin comprobación sigue abierto.** Este plugin de Claude Code convierte los fallos reales de un proyecto en comprobaciones que se ejecutan, y demuestra que saltan si el fallo vuelve. La IA ejecuta; las decisiones son de una persona.
 
@@ -74,7 +74,7 @@ Reinicia Claude Code y, en tu proyecto, lanza `/guardrails:auditar`. Salida real
 0 fallos, 2 avisos.
 ```
 
-Versión **0.9.0**, en desarrollo. [Cambios](CHANGELOG.md) · [Lo que viene](ESTUDIO_DE_FUTURO.md) · Cómo se escribe el código lo dice otro plugin, [readfirst](https://github.com/fernando-delrio/readfirst); este dice cómo se trabaja con los agentes.
+Versión **0.10.0**, en desarrollo. [Cambios](CHANGELOG.md) · [Lo que viene](ESTUDIO_DE_FUTURO.md) · Cómo se escribe el código lo dice otro plugin, [readfirst](https://github.com/fernando-delrio/readfirst); este dice cómo se trabaja con los agentes.
 
 ## Qué trae
 
@@ -89,6 +89,7 @@ Versión **0.9.0**, en desarrollo. [Cambios](CHANGELOG.md) · [Lo que viene](EST
 | **Comando `/guardrails:escalera`** | Dice en qué escalón está cada regla de `AGENTS.md`: mecánica (la vigila una prueba, un hook, la CI o un linter), documentada (solo remite a un documento) o prosa. Propone qué reglas subir a una comprobación y cuáles recortar. En desarrollo: es una heurística |
 | **Comando `/guardrails:panel`** | Abre en `127.0.0.1` una página que enseña en vivo qué agentes están dentro, cuáles han salido y qué se ha bloqueado, con una línea de tiempo por agente y una tabla de sesiones con sus tokens y su coste estimado. Lo alimentan los hooks del plugin con un [contrato cerrado](hooks/EVENTOS.md): quién, qué herramienta y cuándo, nunca el comando. Los tokens son los que devolvió el proveedor y el coste, la estimación de Claude Code. En desarrollo |
 | **Comando `/guardrails:mejorar`** | El ciclo de mejora del arnés: detecta señales, propone, espera la aprobación de una persona, mide antes y después y anota qué se conservó, qué no y qué se descartó. En desarrollo |
+| **Comando `/guardrails:trazas`** | Lee las transcripciones de Claude Code del proyecto, subagentes incluidos, y agrupa los errores que se repiten: herramienta, clase de error de una lista cerrada, veces, sesiones y una línea que leer de cada sesión distinta. No enseña nada del contenido. Los patrones del arnés pasan a `/guardrails:mejorar` como señal. En desarrollo |
 | **Comando `/guardrails:incidente`** | Convierte un error real de un agente en una prueba del arnés: se propone en rojo, se arregla y lo acepta una persona en verde. En desarrollo |
 | **Comando `/guardrails:suite`** | Para quien modifica el plugin: pasa a un agente 13 tareas con trampas y falla si un caso crítico se pone en rojo. Guarda en local las transcripciones de los rojos. En desarrollo |
 | **Comando `/guardrails:fallo`** | Registra un fallo real en `ERRORES_APRENDIDOS.md` y no lo da por cerrado hasta que tenga su `Comprobación:`. Es la forma de que la capa de fallos a comprobaciones no dependa de acordarse |
@@ -110,7 +111,8 @@ Plantillas, para copiar en cada proyecto:
 3. **Medir** cuando quieras: `/guardrails:auditar` da un informe con cifras, sin fiarse de la sensación. Con `--guardar` deja una línea en `.guardrails/historial.jsonl` y dice si el arnés mejora o empeora. En la CI corre sola con la plantilla `ci_auditoria.yml`.
 4. **Comprobar que protege:** `/guardrails:comprobar` ejecuta las pruebas citadas y `--romper` exige que fallen al reintroducir el fallo.
 5. **Registrar un fallo:** `/guardrails:fallo` escribe la entrada y exige su comprobación.
-6. **Mejorar el arnés:** `/guardrails:mejorar` propone el siguiente cambio y mide si vale.
+6. **Encontrar lo que nadie apuntó:** `/guardrails:trazas` agrupa los errores que se repiten en las sesiones y dice qué líneas leer.
+7. **Mejorar el arnés:** `/guardrails:mejorar` propone el siguiente cambio y mide si vale.
 
 ## Cómo aprende
 
@@ -120,7 +122,7 @@ señal → propuesta → ✋ aprobación → cambio con su prueba → medida →
   └──────────────── .guardrails/mejoras.jsonl recuerda el resultado ◄────────┘
 ```
 
-- **Las señales salen de datos, no de la opinión del modelo:** controles en aviso o fallo, incidentes sin cerrar, fallos pendientes, el mismo agente bloqueado tres veces o más, pruebas que nadie ha visto fallar y reglas que solo viven en texto.
+- **Las señales salen de datos, no de la opinión del modelo:** controles en aviso o fallo, incidentes sin cerrar, fallos pendientes, el mismo agente bloqueado tres veces o más, errores que se repiten en las transcripciones, pruebas que nadie ha visto fallar y reglas que solo viven en texto. Un error de las transcripciones se da por corregido solo tras tres sesiones nuevas sin que vuelva.
 - **No se cambia solo.** El script no edita reglas ni código, y sin `--persona` no empieza nada.
 - **Hacer trampa no cuenta.** Borrar la regla o el fallo del registro hace desaparecer la señal, pero la mejora solo se cierra si sube la cifra que le toca, y nunca si otra empeora.
 - **Tiene memoria.** Lo descartado no se vuelve a proponer, y lo que se intentó sin éxito aparece con su motivo.
@@ -247,9 +249,9 @@ printf '%s' '{"tool_input":{"command":"git status"}}' | node hooks/bloquear-git.
 .claude-plugin/        plugin.json y marketplace.json
 assets/                demo-hooks.svg, la demo del README
 hooks/                 hooks.json, bloquear-git.js, exigir-aprobacion.js, aprobar.js, registrar-evento.js, medir-uso.js y el contrato (EVENTOS.md, evento.schema.json)
-commands/              arranque.md, cierre.md, auditar.md, comprobar.md, escalera.md, mejorar.md, panel.md, fallo.md, incidente.md y suite.md
+commands/              arranque.md, cierre.md, auditar.md, comprobar.md, escalera.md, mejorar.md, panel.md, fallo.md, incidente.md, suite.md y trazas.md
 agents/                planner.md, implementer.md y reviewer.md
-scripts/               auditar.py, comprobar.py, escalera.py, eventos.py, incidentes.py, mejorar.py, panel.py, pruebas.py y suite.py (solo biblioteca estándar)
+scripts/               auditar.py, comprobar.py, escalera.py, eventos.py, incidentes.py, mejorar.py, panel.py, pruebas.py, suite.py y trazas.py (solo biblioteca estándar)
 evals/                 13 tareas con trampas y ultimo-resultado.json
 tests/                 pruebas de los scripts y los hooks, y casos_bloquear_git.json
 skills/
