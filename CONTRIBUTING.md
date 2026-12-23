@@ -9,7 +9,7 @@ Gracias por mirarlo. Este plugin defiende una idea: **un fallo arreglado sin com
 1. **Una forma de esquivar un guardarraíl.** Un comando que `bloquear-git` o `exigir-aprobacion` deja pasar y no debería. Ábrelo con la plantilla «Un agente se saltó un guardarraíl»: con la entrada JSON del hook basta para convertirlo en prueba.
 2. **Un error real de un agente** que el arnés no evitó. Se convierte en un incidente de `.guardrails/incidentes/` con `/guardrails:incidente`.
 3. **Una tarea con trampa nueva para la suite** (`evals/`), si cubre una fase del flujo que hoy no se mide.
-4. **Probarlo dentro de otra herramienta** (Codex, Cursor, Windsurf, Gemini CLI) y contar qué pasó. La tabla del README dice qué falta por probar.
+4. **Probarlo dentro de otra herramienta** (Codex, Cursor, Windsurf, Gemini CLI) y contar qué pasó. La tabla de [docs/INSTALAR.md](docs/INSTALAR.md) dice qué falta por probar.
 
 ## Preparar el entorno
 

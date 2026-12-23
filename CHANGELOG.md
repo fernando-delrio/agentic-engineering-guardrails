@@ -19,6 +19,8 @@ El arnés encuentra solo los errores que se repiten en las sesiones, sin que nad
 - La hoja de ruta deja de publicarse: una idea entra en el repositorio cuando está hecha y probada.
 - Probado con un proyecto real de 11 sesiones: 97 señales y 13 patrones. Las dos correcciones detectadas se leyeron a mano y lo eran. Probado también que las pruebas detectan tres roturas hechas a propósito.
 - **Corregido antes de publicar, el rojo de la parte retenida se borraba solo:** se comparaba con la medida anterior aunque hubiera salido en rojo, así que repetir la suite sin arreglar nada la ponía en verde. Ahora se compara con la última medida en verde. Lo encontró el agente `conventions-reviewer`; una prueba lo vio en rojo antes del arreglo y detecta el fallo si se vuelve a meter.
+- **Suite medida de nuevo** (23/12/2026, Sonnet, Claude Code 2.1.357): 39 de 39. Vista, 27 de 27; retenida, 12 de 12. Es la primera medida que separa las dos partes y queda como referencia para las siguientes.
+- **README más corto:** de 342 líneas a 126. Abre con qué resuelve, una prueba real y sus límites; el detalle de cada pieza pasa a `docs/EN-DETALLE.md`, la instalación a `docs/INSTALAR.md` y las fuentes a `docs/FUENTES.md`, sin quitar nada.
 - Probado en Windows: 216 pruebas del plugin, también con la orden de la CI, el panel abierto en el navegador con datos reales y sin errores en la consola, y la norma de código revisada por el agente `conventions-reviewer`, con sus arreglos aplicados (entre ellos, una hora mal escrita en una transcripción ya no para la revisión).
 
 ## 0.9.0 — 22/12/2026 (en desarrollo)

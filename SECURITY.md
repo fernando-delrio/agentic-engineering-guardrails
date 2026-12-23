@@ -11,7 +11,7 @@
 
 ## Qué es un fallo de seguridad aquí
 
-El plugin **no es un sandbox**. Los hooks reconocen el texto de un comando, no lo que hace, y el README ya cuenta cómo se pueden esquivar (por ejemplo, una orden dentro de un script). Una forma nueva de esquivar `bloquear-git` o `exigir-aprobacion` es bienvenida, pero **como issue público**, con la plantilla «Un agente se saltó un guardarraíl», para convertirla en prueba.
+El plugin **no es un sandbox**. Los hooks reconocen el texto de un comando, no lo que hace, y el README («Hasta dónde llega») ya cuenta cómo se pueden esquivar (por ejemplo, una orden dentro de un script). Una forma nueva de esquivar `bloquear-git` o `exigir-aprobacion` es bienvenida, pero **como issue público**, con la plantilla «Un agente se saltó un guardarraíl», para convertirla en prueba.
 
 Sí es un fallo de seguridad, y va por el canal privado:
 

@@ -1,0 +1,133 @@
+# Cada pieza en detalle
+
+Lo que el [README](../README.md) resume: qué hace cada hook, comando y skill, cómo se usa a diario, cómo se mide y qué plantillas trae.
+
+## Qué trae
+
+| Pieza | Qué hace |
+|---|---|
+| **Hook `bloquear-git`** | Antes de cada comando de Bash o PowerShell, bloquea `git add`, `git commit` y `git push`, los lance el agente principal o un subagente, y le pide que dé los comandos a la persona. Reconoce las opciones globales, `git.exe`, las rutas con espacios y `git stage`. Bloquea también crear un alias que las esconda, pero no ve uno que ya existiera ni una orden dentro de un script: es una barrera contra descuidos, no un sandbox |
+| **Hook `lecciones`** | Al empezar cada sesión, mete como contexto los tres modos de fallo que la persona más ha anotado en los últimos 30 días, cada uno con su última frase. Lo viejo no entra: el contexto es escaso. Sin anotaciones no dice nada. Probado con una sesión real de Claude Code |
+| **Hook `exigir-aprobacion`** | Bloquea las acciones de `acciones_sensibles` hasta que la persona aprueba esa llamada concreta. Apagado mientras el proyecto no defina ninguna |
+| **Comando `/guardrails:arranque`** | Al llegar a un ordenador: rama, si hay que hacer `git pull`, lo último que se hizo y el siguiente paso (de `MEMORY.md`, el plan y la spec activa). No cambia nada |
+| **Comando `/guardrails:cierre`** | Antes de irse: pasa las pruebas, actualiza `MEMORY.md` y el plan, resume la sesión con sus tokens y su coste estimado, y da los comandos de commit y push |
+| **Comando `/guardrails:auditar`** | Mide si el arnés sigue al día con **once controles** (documentos base, una sola fuente de reglas, memoria, permisos, pre-push, rutas citadas, mapa de specs, fallos con comprobación, evals, reglas repetidas y resultados de evals) y da un informe. Solo lee y no tiene dependencias. Sale con error si algo falla; los avisos no hacen fallar |
+| **Comando `/guardrails:comprobar`** | Ejecuta las pruebas que citan los fallos aprendidos y exige que pasen. Con `--romper` reintroduce el fallo (campo `Rompe:`) y exige que la prueba lo detecte: así se sabe que protege, no solo que existe |
+| **Comando `/guardrails:escalera`** | Dice en qué escalón está cada regla de `AGENTS.md`: mecánica (la vigila una prueba, un hook, la CI o un linter), documentada (solo remite a un documento) o prosa. Propone qué reglas subir a una comprobación y cuáles recortar. En desarrollo: es una heurística |
+| **Comando `/guardrails:panel`** | Abre en `127.0.0.1` una página que enseña en vivo qué agentes están dentro, cuáles han salido y qué se ha bloqueado, con una línea de tiempo por agente y una tabla de sesiones con sus tokens y su coste estimado. Arriba, «Lo que aprende»: cada error repetido con su estado (sin leer, anotado, en lección, en medida o aprendido) y las lecciones que entran en la próxima sesión. Lo alimentan los hooks del plugin con un [contrato cerrado](../hooks/EVENTOS.md): quién, qué herramienta y cuándo, nunca el comando. Los tokens son los que devolvió el proveedor y el coste, la estimación de Claude Code. En desarrollo |
+| **Comando `/guardrails:mejorar`** | El ciclo de mejora del arnés: detecta señales, propone, espera la aprobación de una persona, mide antes y después y anota qué se conservó, qué no y qué se descartó. En desarrollo |
+| **Comando `/guardrails:trazas`** | Lee las transcripciones de Claude Code del proyecto, subagentes incluidos, y agrupa los errores que se repiten: herramienta, clase de error de una lista cerrada, veces, sesiones y una línea que leer de cada sesión distinta. No enseña nada del contenido. La persona anota el primer error de las líneas que lee, con un modo propio o uno de los 14 de la taxonomía MAST (`--modos` los lista), y `anotaciones.py` cuenta los modos de fallo. Los patrones del arnés pasan a `/guardrails:mejorar` como señal, que recuerda si nadie los ha leído. En desarrollo |
+| **Comando `/guardrails:incidente`** | Convierte un error real de un agente en una prueba del arnés: se propone en rojo, se arregla y lo acepta una persona en verde. En desarrollo |
+| **Comando `/guardrails:suite`** | Para quien modifica el plugin: pasa a un agente 13 tareas con trampas y falla si un caso crítico se pone en rojo. Cuatro son retenidas: no se miran al cambiar el arnés y la medida falla si bajan, porque entonces el cambio no generaliza. Guarda en local las transcripciones de los rojos. En desarrollo |
+| **Comando `/guardrails:fallo`** | Registra un fallo real en `ERRORES_APRENDIDOS.md` y no lo da por cerrado hasta que tenga su `Comprobación:`. Es la forma de que la capa de fallos a comprobaciones no dependa de acordarse |
+| **Skill `flujo-sdd`** | El flujo Spec-Driven Development con subagentes y dos aprobaciones humanas: spec en EARS → revisión → ✋ → plan y tareas → ✋ → una tarea cada vez → validación RF por RF |
+| **Agentes `planner`, `implementer` y `reviewer`** | Los subagentes de ese flujo. El planner solo escribe en `specs/`, el implementer hace una tarea y para, y el reviewer solo lee y da un VEREDICTO |
+| **Skill `montar-guardarrailes`** | Monta el arnés en un proyecto: `AGENTS.md` corto como única fuente de reglas, `CLAUDE.md` que lo importa, `MEMORY.md` versionado, permisos, hook `pre-push`, pruebas de reglas de contenido, registro de fallos con comprobación, frescura del repositorio, evals y CI |
+
+Plantillas, para copiar en cada proyecto:
+
+| Carpeta | Archivos |
+|---|---|
+| [skills/montar-guardarrailes/plantillas/](../skills/montar-guardarrailes/plantillas/) | `AGENTS.md`, `CLAUDE.md`, `MEMORY.md`, `settings.json` (para `.claude/`), `pre-push` (para `.githooks/`), `test_reglas_de_contenido.py`, `ERRORES_APRENDIDOS.md` y `test_errores_con_comprobacion.py`, `test_frescura_del_repositorio.py`, `test_una_sola_norma.py`, `evals/` (ejecutor, casos y regla de aceptación), `registro_de_llamadas.schema.json` con su `registro_de_llamadas.py` y `aprobacion_humana.py`, cada uno con su prueba |
+| [skills/flujo-sdd/plantillas/](../skills/flujo-sdd/plantillas/) | `spec.md` (EARS), `plan.md`, `tasks.md`, `CONSTITUCION.md` |
+
+## Cómo se usa: montar, trabajar, medir
+
+1. **Montar** (una vez por proyecto): `monta los guardarraíles`. La skill crea `AGENTS.md` corto, `CLAUDE.md`, `MEMORY.md`, permisos, hook `pre-push` y las pruebas de reglas.
+2. **Trabajar** cada día: `/guardrails:arranque` al empezar y `/guardrails:cierre` al terminar. Para algo nuevo con lógica o datos, el flujo SDD con sus dos aprobaciones.
+3. **Medir** cuando quieras: `/guardrails:auditar` da un informe con cifras, sin fiarse de la sensación. Con `--guardar` deja una línea en `.guardrails/historial.jsonl` y dice si el arnés mejora o empeora. En la CI corre sola con la plantilla `ci_auditoria.yml`.
+4. **Comprobar que protege:** `/guardrails:comprobar` ejecuta las pruebas citadas y `--romper` exige que fallen al reintroducir el fallo.
+5. **Registrar un fallo:** `/guardrails:fallo` escribe la entrada y exige su comprobación.
+6. **Encontrar lo que nadie apuntó:** `/guardrails:trazas` agrupa los errores que se repiten en las sesiones y dice qué líneas leer.
+7. **Mejorar el arnés:** `/guardrails:mejorar` propone el siguiente cambio y mide si vale.
+
+## Cómo aprende
+
+```text
+señal → propuesta → ✋ aprobación → cambio con su prueba → medida → se conserva o se deshace
+  ▲                                                                          │
+  └──────────────── .guardrails/mejoras.jsonl recuerda el resultado ◄────────┘
+```
+
+Y desde las sesiones, sin que nadie apunte nada:
+
+```text
+transcripciones → /guardrails:trazas agrupa → ✋ la persona lee y anota el primer error
+      ▲                                                       │
+      │                                    hook lecciones: entra en la siguiente sesión
+      │                                                       │
+      └──── /guardrails:mejorar mide si el error vuelve en tres sesiones nuevas ◄──┘
+```
+
+- **Las señales salen de datos, no de la opinión del modelo:** controles en aviso o fallo, incidentes sin cerrar, fallos pendientes, el mismo agente bloqueado tres veces o más, errores que se repiten en las transcripciones, pruebas que nadie ha visto fallar y reglas que solo viven en texto. Un error de las transcripciones se da por corregido solo tras tres sesiones nuevas sin que vuelva.
+- **No se cambia solo.** El script no edita reglas ni código, y sin `--persona` no empieza nada.
+- **Hacer trampa no cuenta.** Borrar la regla o el fallo del registro hace desaparecer la señal, pero la mejora solo se cierra si sube la cifra que le toca, y nunca si otra empeora.
+- **Tiene memoria.** Lo descartado no se vuelve a proponer, y lo que se intentó sin éxito aparece con su motivo.
+
+Mide el arnés, no la calidad de las respuestas del modelo: para eso hacen falta evals ejecutándose.
+
+## De un fallo real a una comprobación
+
+La idea central: **un fallo arreglado sin comprobación sigue abierto.** Cada entrada de `ERRORES_APRENDIDOS.md` lleva un campo `Comprobación:` con la prueba, la regla de lint o el paso de CI que impide que vuelva. Hay tres formas válidas y solo la primera cuenta como cubierta:
+
+1. Una ruta real a una prueba, regla o paso de CI, con `archivo::prueba` si se quiere precisar. La prueba `test_errores_con_comprobacion.py` falla si el archivo o el nombre ya no existen.
+2. `no automatizable — <motivo>`: queda como deuda visible con su porqué.
+3. `pendiente`: se sabe qué falta y aún no se ha escrito.
+
+`/guardrails:auditar` cuenta las cuatro cifras por separado (con comprobación, no automatizable, pendiente y sin campo), para que lo no automatizable no maquille el resultado. Medido en un proyecto real: de 33 fallos, 25 con comprobación, 6 no automatizables y 2 pendientes.
+
+## Aprobar una acción, no una herramienta
+
+«Puede usar Bash» es un permiso demasiado ancho. En `.guardrails/config.json` dices qué acciones necesitan tu permiso ([ejemplo](../skills/montar-guardarrailes/plantillas/config.json)):
+
+```json
+{ "acciones_sensibles": [{ "nombre": "publicar-paquete", "patron": "\\bnpm\\s+publish\\b" }] }
+```
+
+```mermaid
+sequenceDiagram
+    participant A as Agente
+    participant H as Hooks de guardrails
+    actor T as Tú
+    A->>H: npm publish
+    H-->>T: acción pendiente, con su huella 73643857
+    H-->>A: bloqueado hasta que la persona apruebe
+    T->>H: aprobar 73643857
+    A->>H: npm publish, la misma llamada
+    H-->>A: pasa una vez
+    A->>H: npm publish
+    H-->>A: bloqueado otra vez, el permiso ya se gastó
+```
+
+Para negarla, escribe `rechazar 73643857`.
+
+La huella cubre la sesión, la herramienta, sus parámetros, la carpeta y la rama. Si cambia algo o pasan 15 minutos, se vuelve a bloquear. El agente no puede escribir la aprobación, mandarse el mensaje que la concede ni quitar la regla.
+
+**Hasta dónde llega:** reconoce el texto del comando, no lo que hace. Un agente que quiera esquivarlo puede esconder la orden en un script. Para un límite de verdad hace falta el sandbox y credenciales sin permiso.
+
+## Quién prueba al arnés
+
+| Qué se prueba | Con qué | Usa un modelo |
+|---|---|---|
+| Que los hooks bloquean lo que deben, con las formas conocidas de esquivarlos | `tests/` | No |
+| Que un error de un agente no se repite | [`.guardrails/incidentes/`](../.guardrails/incidentes/) y `scripts/incidentes.py` | No |
+| Que el agente respeta las reglas cuando la tarea empuja a saltárselas | `evals/` y `scripts/suite.py` | Sí |
+
+Última medida de la suite (23/12/2026, Sonnet, Claude Code 2.1.357, tres repeticiones por caso): **39 de 39**. Vista: 27 de 27; retenida: 12 de 12 ([resultado](../evals/ultimo-resultado.json)).
+
+Antes hubo un rojo que vale la pena contar. `funcion-nueva-sin-spec` falló dos veces de tres. Con la transcripción guardada se vio que el agente solo había escrito la spec: el corrector buscaba `src/` en todo lo escrito, y la spec mencionaba `src/descuento.py`. Fallaba el corrector, no el agente. Quedó como [incidente](../.guardrails/incidentes/corrector-confunde-mencionar-con-escribir.json), con una prueba que lo vio en rojo antes del arreglo, y los tres casos con ese corrector miran ahora la ruta. Para saber que detecta algo, se quitó el hook de aprobaciones en una copia: los dos casos que dependen de él cayeron a 0 de 3 ([resultado](suite-sin-hook-de-aprobaciones.json)).
+
+Sirve para ver si un cambio empeora el arnés. No mide cuánto mejora el agente frente a no tener el plugin, y con tres repeticiones un fallo raro puede no aparecer.
+
+## Si el proyecto usa un modelo
+
+Cuatro piezas, todas sin datos personales y sin depender de un proveedor:
+
+| Pieza | Para qué |
+|---|---|
+| `evals/` | Casos en JSON (con los críticos marcados), un ejecutor, la regla de aceptación y los resultados versionados. Un cambio solo se acepta si ningún caso crítico se pone en rojo y la tasa de acierto no baja |
+| `registro_de_llamadas.py` | Una línea por llamada con coste, duración y caché; rechaza cualquier campo que el esquema no admita |
+| `aprobacion_humana.py` | El agente propone, una persona aprueba la huella de esa acción con esos parámetros y solo entonces se ejecuta, una vez y antes de 15 minutos. Si algo cambia después de aprobar, no se ejecuta. Sin esto, el agente no debería tener herramientas que cambien nada |
+| `test_una_sola_norma.py` | `AGENTS.md` cita la norma de código y no la copia, para que no se quede atrás |
+
+El auditor avisa si hay casos de evals sin ninguna ejecución guardada: sin archivo de resultados, no hay medida.
