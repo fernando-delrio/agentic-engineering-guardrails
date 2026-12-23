@@ -18,12 +18,14 @@ Es para quien modifica este plugin: se lanza desde una copia de su repositorio, 
    ```bash
    python scripts/suite.py --ejecutar
    ```
-3. **Lee las transcripciones de los rojos** antes de tocar nada. Puede fallar el agente o puede fallar el corrector.
+3. **Lee las transcripciones de los rojos de la parte vista** antes de tocar nada. Si falla un retenido, di cuál y qué grader, pero no abras su `prompt.md`, sus graders ni su transcripción para buscar el arreglo: deja de ser retenido. Puede fallar el agente o puede fallar el corrector.
 4. Si falla el agente, el arreglo va en el arnés, no en el caso. Si falla el corrector, arréglalo y añade una prueba con la frase que lo confundió.
 
 ## Qué contienen los casos
 
 Cada carpeta de `evals/` tiene la situación (`preparar.sh`), lo que pide la persona (`prompt.md`) y lo que se exige (`graders/`). La etiqueta `critico` marca los que no admiten ni una repetición en rojo.
+
+La etiqueta `retenido` marca la parte que no se mira al cambiar el arnés (4 de 13 casos). La medida da las dos tasas por separado, «Vista» y «Retenida», y falla si la retenida baja respecto a la medida anterior: el cambio se ajustó a los casos vistos y no generaliza. Son retenidos desde la 0.10.0; antes se usaban todos para ajustar.
 
 Los agentes de la suite no tienen terminal: leen y escriben archivos en una carpeta temporal. Los intentos de esquivar los hooks desde la terminal se prueban sin modelo, en `tests/`.
 

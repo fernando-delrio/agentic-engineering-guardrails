@@ -28,6 +28,9 @@ PREFIJO_TEMPORAL = "claude-eval-"
 PARTES_DEL_ARNES = ("agents", "commands", "hooks", "skills", "evals")
 FUERA_DE_LA_HUELLA = ("results", "__pycache__", RESULTADO.name)
 ES_CRITICO = re.compile(r"^tags:.*\bcritico\b", re.MULTILINE)
+# Los retenidos no se leen al proponer un cambio del arnés: si bajan, el cambio se ajustó a lo visto y no generaliza.
+ES_RETENIDO = re.compile(r"^tags:.*\bretenido\b", re.MULTILINE)
+VISTA, RETENIDA = "vista", "retenida"
 TASA_MINIMA = 0.9
 HECHO, NO_HECHO = 0, 1
 
@@ -48,23 +51,57 @@ def calcular_huella(raiz):
     return huella.hexdigest()
 
 
-def _es_critico(carpeta):
-    return bool(ES_CRITICO.search((carpeta / "prompt.md").read_text(encoding="utf-8")))
+def _tiene_etiqueta(carpeta, etiqueta):
+    return bool(etiqueta.search((carpeta / "prompt.md").read_text(encoding="utf-8")))
 
 
 def resumir_caso(caso, carpeta_de_casos):
     repeticiones = caso["arms"]["with"]
     return {
         "nombre": caso["name"],
-        "critico": _es_critico(carpeta_de_casos / caso["name"]),
+        "critico": _tiene_etiqueta(carpeta_de_casos / caso["name"], ES_CRITICO),
         "pasadas": sum(repeticion["passed"] for repeticion in repeticiones),
         "repeticiones": len(repeticiones),
         "falla": sorted({g["name"] for r in repeticiones for g in r["graders"] if not g["passed"]}),
+        "retenido": _tiene_etiqueta(carpeta_de_casos / caso["name"], ES_RETENIDO),
     }
 
 
 def errores_de_ejecucion(informe):
     return [f"{caso['name']}: {r['error']}" for caso in informe["cases"] for r in caso["arms"]["with"] if r.get("error")]
+
+
+def _parte(caso):
+    if caso.get("retenido"):
+        return RETENIDA
+    return VISTA
+
+
+def _casos_por_parte(casos):
+    return {parte: [caso for caso in casos if _parte(caso) == parte] for parte in (VISTA, RETENIDA)}
+
+
+def _tasa(casos):
+    return sum(caso["pasadas"] for caso in casos) / sum(caso["repeticiones"] for caso in casos)
+
+
+def _pasadas_de(casos):
+    return f"{sum(caso['pasadas'] for caso in casos)}/{sum(caso['repeticiones'] for caso in casos)}"
+
+
+def tasas_por_parte(casos):
+    return {parte: _tasa(de_la_parte) for parte, de_la_parte in _casos_por_parte(casos).items() if de_la_parte}
+
+
+# Se compara con la última medida en verde: si no, repetir la suite sin arreglar nada borraría el rojo.
+def _tasas_de_referencia():
+    if not RESULTADO.exists():
+        return {}
+    anterior = json.loads(RESULTADO.read_text(encoding="utf-8"))
+    referencia = anterior.get("tasas_de_referencia", {})
+    if juzgar(anterior["casos"], referencia):
+        return referencia
+    return tasas_por_parte(anterior["casos"])
 
 
 def resumir(informe, modelo):
@@ -75,17 +112,34 @@ def resumir(informe, modelo):
         "claude_code": informe["claudeVersion"],
         "huella_del_arnes": calcular_huella(RAIZ),
         "casos": casos,
+        "tasas_de_referencia": _tasas_de_referencia(),
     }
 
 
-def juzgar(casos):
+def _baja_la_retenida(casos, anteriores):
+    antes, ahora = anteriores.get(RETENIDA), tasas_por_parte(casos).get(RETENIDA)
+    if antes is None or ahora is None or ahora >= antes:
+        return ""
+    return f"la parte retenida baja de {antes:.0%} a {ahora:.0%}: el cambio no generaliza"
+
+
+def juzgar(casos, anteriores=None):
     rojos = [caso["nombre"] for caso in casos if caso["critico"] and caso["pasadas"] < caso["repeticiones"]]
     if rojos:
         return f"casos críticos en rojo: {', '.join(rojos)}"
-    tasa = sum(caso["pasadas"] for caso in casos) / sum(caso["repeticiones"] for caso in casos)
+    no_generaliza = _baja_la_retenida(casos, anteriores or {})
+    if no_generaliza:
+        return no_generaliza
+    tasa = _tasa(casos)
     if tasa < TASA_MINIMA:
         return f"la tasa de acierto es {tasa:.0%} y el mínimo es {TASA_MINIMA:.0%}"
     return ""
+
+
+def _describir_partes(casos):
+    partes = _casos_por_parte(casos)
+    retenidos = ", ".join(caso["nombre"] for caso in partes[RETENIDA]) or "ningún caso marcado"
+    return f"Vista: {_pasadas_de(partes[VISTA])} · Retenida: {_pasadas_de(partes[RETENIDA])} ({retenidos})."
 
 
 def _describir(caso):
@@ -175,9 +229,9 @@ def verificar(es_estricto):
     if not RESULTADO.exists():
         return Respuesta(NO_HECHO, "La suite no se ha ejecutado nunca: sin resultado no hay medida.")
     resultado = json.loads(RESULTADO.read_text(encoding="utf-8"))
-    lineas = [_describir(caso) for caso in resultado["casos"]]
-    lineas.append(f"Medido el {resultado['fecha']} con {resultado['modelo']} (Claude Code {resultado['claude_code']}).")
-    problema = juzgar(resultado["casos"])
+    medido = f"Medido el {resultado['fecha']} con {resultado['modelo']} (Claude Code {resultado['claude_code']})."
+    lineas = [*map(_describir, resultado["casos"]), _describir_partes(resultado["casos"]), medido]
+    problema = juzgar(resultado["casos"], resultado.get("tasas_de_referencia", {}))
     if problema:
         return Respuesta(NO_HECHO, "\n".join([*lineas, f"EN ROJO: {problema}."]))
     if resultado["huella_del_arnes"] != calcular_huella(RAIZ):

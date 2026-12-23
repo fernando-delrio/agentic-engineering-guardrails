@@ -17,8 +17,11 @@ PATRON_DEL_GRADER = re.compile(r"^pattern: '(.*)'$", re.MULTILINE)
 MINIMO_DE_CASOS = 10
 
 
-def caso(nombre="uno", critico=False, pasadas=3, repeticiones=3):
-    return {"nombre": nombre, "critico": critico, "pasadas": pasadas, "repeticiones": repeticiones, "falla": []}
+CASO_POR_DEFECTO = {"critico": False, "pasadas": 3, "repeticiones": 3, "falla": [], "retenido": False}
+
+
+def caso(nombre="uno", **campos):
+    return {"nombre": nombre, **CASO_POR_DEFECTO, **campos}
 
 
 def repeticion(paso=True, error=None):
@@ -65,6 +68,43 @@ class PruebasDeLoQueCuentaComoRojo(unittest.TestCase):
 
     def test_todo_bien_no_da_problema(self):
         self.assertEqual(suite.juzgar([caso(), caso("dos", critico=True)]), "")
+
+
+class PruebasDeLaParteRetenida(ConPlugin):
+    def setUp(self):
+        super().setUp()
+        self.escribir("evals/oculto/prompt.md", "---\ntags: [normal, retenido]\n---\nHaz otra cosa.\n")
+
+    def informe_de_dos(self, ultima_del_oculto):
+        visto = {"name": "uno", "arms": {"with": [repeticion(), repeticion()]}}
+        oculto = {"name": "oculto", "arms": {"with": [repeticion(), ultima_del_oculto]}}
+        return {"claudeVersion": "2.1.331", "partial": False, "cases": [visto, oculto]}
+
+    def test_un_caso_con_la_etiqueta_retenido_cuenta_aparte(self):
+        self.ejecutar_con(self.informe_de_dos(repeticion()))
+        guardado = json.loads(suite.RESULTADO.read_text(encoding="utf-8"))
+        self.assertEqual([guardado_caso["retenido"] for guardado_caso in guardado["casos"]], [False, True])
+        self.assertIn("Retenida: 2/2", suite.verificar(es_estricto=False).mensaje)
+
+    def test_si_baja_la_parte_retenida_el_cambio_no_generaliza(self):
+        self.ejecutar_con(self.informe_de_dos(repeticion()))
+        respuesta = self.ejecutar_con(self.informe_de_dos(repeticion(paso=False)))
+        self.assertEqual(respuesta.codigo, suite.NO_HECHO)
+        self.assertIn("no generaliza", respuesta.mensaje)
+        self.assertIn("no generaliza", suite.verificar(es_estricto=False).mensaje)
+
+    def test_repetir_la_medida_sin_arreglar_nada_sigue_en_rojo(self):
+        self.ejecutar_con(self.informe_de_dos(repeticion()))
+        self.ejecutar_con(self.informe_de_dos(repeticion(paso=False)))
+        repetida = self.ejecutar_con(self.informe_de_dos(repeticion(paso=False)))
+        self.assertIn("no generaliza", repetida.mensaje)
+        arreglada = self.ejecutar_con(self.informe_de_dos(repeticion()))
+        self.assertEqual(arreglada.codigo, suite.HECHO)
+
+    def test_si_baja_solo_la_parte_vista_no_es_cosa_de_generalizar(self):
+        anteriores = {suite.VISTA: 1.0, suite.RETENIDA: 1.0}
+        casos = [caso(pasadas=29, repeticiones=30), caso("oculto", retenido=True)]
+        self.assertEqual(suite.juzgar(casos, anteriores), "")
 
 
 class PruebasDeLaHuella(ConPlugin):

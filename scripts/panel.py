@@ -14,6 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import aprendizaje  # noqa: E402
 from eventos import EVENTOS, PRINCIPAL, leer_eventos  # noqa: E402, F401
 
 PAGINA = Path(__file__).resolve().parent / "panel.html"
@@ -185,6 +186,8 @@ def crear_manejador(raiz):
         def do_GET(self):
             if self.path == "/api/estado":
                 return self._responder(json.dumps(calcular_estado(raiz)).encode("utf-8"), "application/json")
+            if self.path == "/api/aprendizaje":
+                return self._responder(json.dumps(aprendizaje.calcular(raiz)).encode("utf-8"), "application/json")
             if self.path == "/":
                 return self._responder(PAGINA.read_bytes(), "text/html; charset=utf-8")
             if self.path == "/favicon.ico":

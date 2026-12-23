@@ -20,12 +20,12 @@ El arnés no se cambia solo: detecta, propone y mide solo. Decide una persona. A
    python "${CLAUDE_PLUGIN_ROOT}/scripts/mejorar.py" --empezar ID --persona NOMBRE
    ```
    Nunca pongas un nombre sin que esa persona lo haya aprobado en esta conversación.
-4. **Haz el cambio mínimo**, con la prueba primero y vista fallar.
+4. **Haz el cambio mínimo**, con la prueba primero y vista fallar. No leas los casos de `evals/` con la etiqueta `retenido`: sirven para comprobar que la mejora vale también en lo que no se vio.
 5. **Mide:**
    ```bash
    python "${CLAUDE_PLUGIN_ROOT}/scripts/mejorar.py" --cerrar
    ```
-   - **Se conserva:** la señal ha desaparecido y nada ha empeorado.
+   - **Se conserva:** la señal ha desaparecido y nada ha empeorado. Si el cambio toca este plugin, pasa además `/suite`: la parte retenida no puede bajar.
    - **Sigue abierta:** dice qué falta. Una mejora por bloqueos o por trazas necesita tres sesiones nuevas sin que se repita.
    - **No se conserva:** algo ha empeorado. Enseña el cambio que hay que deshacer y queda anotado para no repetirlo.
 6. Si la persona dice que no, descártala con su motivo: `--descartar ID --persona NOMBRE --motivo "…"`. No se vuelve a proponer.

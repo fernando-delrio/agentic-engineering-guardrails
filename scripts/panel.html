@@ -65,6 +65,15 @@
   .tabla td.numero { font-variant-numeric: tabular-nums; white-space: nowrap; }
   .tabla .suave { color: var(--suave); font-size: 12px; }
   .desplazable { overflow-x: auto; }
+  .estado { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; border: 1px solid var(--linea); color: var(--suave); }
+  .estado.anotado, .estado.en_medida { border-color: var(--aviso); color: var(--aviso); }
+  .estado.leccion { border-color: var(--principal); color: var(--principal); }
+  .estado.aprendido { background: var(--dentro); border-color: var(--dentro); color: var(--tarjeta); }
+  .lecciones { display: grid; gap: 8px; margin-top: 12px; }
+  .leccion { background: var(--tarjeta); border: 1px solid var(--linea); border-left: 4px solid var(--principal); border-radius: 12px; padding: 10px 14px; }
+  .leccion .suave { color: var(--suave); font-size: 13px; }
+  .explicacion { color: var(--suave); font-size: 13px; margin: -4px 0 10px; }
+  .separado { margin-top: 12px; }
 </style>
 </head>
 <body>
@@ -75,6 +84,12 @@
   </header>
 
   <div class="contadores" id="contadores"></div>
+
+  <h2>Lo que aprende</h2>
+  <p class="explicacion">Errores que se repiten en tus sesiones, de «sin leer» a «aprendido». Tú lees y anotas; la lección entra sola en la sesión siguiente y se mide si el error vuelve. Se actualiza cada minuto.</p>
+  <div class="contadores" id="aprendizaje-resumen"></div>
+  <div class="desplazable separado" id="aprendizaje-patrones"></div>
+  <div class="lecciones" id="aprendizaje-lecciones"></div>
 
   <h2>Dentro ahora</h2>
   <div class="tarjetas" id="tarjetas"></div>
@@ -95,6 +110,16 @@
 <script>
 const VENTANA_MS = 30 * 60 * 1000;
 const REFRESCO_MS = 1500;
+const REFRESCO_DEL_APRENDIZAJE_MS = 60 * 1000;
+const PALABRA_DE_VECES = { 1: "vez" };
+const ESTADOS_DEL_APRENDIZAJE = {
+  sin_leer: "sin leer", anotado: "anotado", leccion: "lección activa",
+  en_medida: "midiendo si vuelve", aprendido: "aprendido ✓",
+};
+const DESTINOS = {
+  arnes: "choca con el arnés", metodo: "método del agente", entorno: "le falta saber el entorno",
+  producto: "producto o rojo buscado", persona: "la persona lo corrigió",
+};
 const PRINCIPAL = "principal";
 const ESTADOS = {
   dentro: "dentro", activo: "trabajando", esperando: "esperando tu respuesta",
@@ -246,22 +271,81 @@ function marcarConexion(conectado) {
   nodo.classList.toggle("caida", !conectado);
 }
 
-async function refrescar() {
+// El único try/catch de la página: el servidor local puede estar parado y cada refresco decide con una guarda.
+const intentar = async (accion) => {
   try {
-    const respuesta = await fetch("/api/estado", { cache: "no-store" });
-    const estado = await respuesta.json();
-    pintarContadores(estado.totales);
-    pintarTarjetas(estado);
-    pintarLineas(estado);
-    pintarSesiones(estado);
-    pintarRegistro(estado);
-    marcarConexion(true);
+    return { valor: await accion(), fallo: null };
   } catch (fallo) {
-    marcarConexion(false);
+    return { valor: null, fallo };
   }
-}
+};
+
+const leerJson = async (ruta) => (await fetch(ruta, { cache: "no-store" })).json();
+
+const refrescar = async () => {
+  const { valor: estado, fallo } = await intentar(() => leerJson("/api/estado"));
+  if (fallo) return marcarConexion(false);
+  pintarContadores(estado.totales);
+  pintarTarjetas(estado);
+  pintarLineas(estado);
+  pintarSesiones(estado);
+  pintarRegistro(estado);
+  marcarConexion(true);
+};
+
+const pintarResumenDelAprendizaje = (resumen) => {
+  const cifras = [
+    [resumen.patrones, `errores que se repiten (en ${resumen.sesiones} sesiones)`],
+    [resumen.leidos, "leídos y anotados por ti"],
+    [resumen.lecciones, "lecciones que entran en la próxima sesión"],
+    [resumen.aprendidos, "aprendidos: no han vuelto"],
+  ];
+  reemplazar("aprendizaje-resumen", cifras.map(([numero, texto]) => {
+    const caja = el("div", "contador");
+    caja.append(el("b", "", String(numero)), el("span", "", texto));
+    return caja;
+  }));
+};
+
+const filaDePatron = (patron) => {
+  const fila = el("tr");
+  const celdaDelEstado = el("td");
+  celdaDelEstado.append(el("span", `estado ${patron.estado}`, ESTADOS_DEL_APRENDIZAJE[patron.estado] ?? patron.estado));
+  const celdaDelError = el("td", "", patron.clave);
+  if (patron.modo) celdaDelError.append(el("div", "suave", `anotado como «${patron.modo}»`));
+  const veces = el("td", "numero", `${patron.veces} en ${patron.sesiones} sesiones`);
+  fila.append(celdaDelError, veces, el("td", "", DESTINOS[patron.destino] ?? patron.destino), celdaDelEstado);
+  return fila;
+};
+
+const pintarPatrones = (patrones) => {
+  if (!patrones.length) return reemplazar("aprendizaje-patrones", [el("div", "vacio", "Todavía no hay errores que se repitan en las transcripciones de este proyecto.")]);
+  const tabla = el("table", "tabla");
+  const cabecera = el("tr");
+  ["Error", "Veces", "De qué tipo", "Estado"].forEach((texto) => cabecera.append(el("th", "", texto)));
+  tabla.append(cabecera, ...patrones.map(filaDePatron));
+  reemplazar("aprendizaje-patrones", [tabla]);
+};
+
+const pintarLecciones = (lecciones) => {
+  reemplazar("aprendizaje-lecciones", lecciones.map((leccion) => {
+    const caja = el("div", "leccion");
+    caja.append(el("div", "", `«${leccion.frase}»`), el("div", "suave", `${leccion.modo} · ${leccion.veces} ${PALABRA_DE_VECES[leccion.veces] ?? "veces"} · entra en la próxima sesión`));
+    return caja;
+  }));
+};
+
+const refrescarAprendizaje = async () => {
+  const { valor: aprendizaje, fallo } = await intentar(() => leerJson("/api/aprendizaje"));
+  if (fallo) return reemplazar("aprendizaje-patrones", [el("div", "vacio", "No se ha podido leer lo que aprende.")]);
+  pintarResumenDelAprendizaje(aprendizaje.resumen);
+  pintarPatrones(aprendizaje.patrones);
+  pintarLecciones(aprendizaje.lecciones);
+};
 
 document.getElementById("ver-herramientas").addEventListener("change", refrescar);
+refrescarAprendizaje();
+setInterval(refrescarAprendizaje, REFRESCO_DEL_APRENDIZAJE_MS);
 refrescar();
 setInterval(refrescar, REFRESCO_MS);
 </script>

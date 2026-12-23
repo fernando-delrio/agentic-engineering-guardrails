@@ -5,6 +5,7 @@ import os
 import sys
 import tempfile
 import unittest
+from collections import Counter
 from pathlib import Path
 from unittest import mock
 
@@ -96,6 +97,46 @@ class PruebasDeLosModos(ConTrazas):
         self.assertEqual(anotaciones.modo_principal(self.raiz, "Edit: editar_sin_leer"), "")
         anotaciones.anotar(self.raiz, anotacion("uno:2"))
         self.assertEqual(anotaciones.modo_principal(self.raiz, "Edit: editar_sin_leer"), "edita-a-ciegas")
+
+
+class PruebasDeLosModosDeMast(ConTrazas):
+    def test_son_catorce_en_tres_categorias_y_valen_como_modo(self):
+        codigos = [codigo for codigo, _ in anotaciones.MODOS_DE_MAST.values()]
+        categorias = Counter(codigo.split(".")[0] for codigo in codigos)
+        self.assertEqual(categorias, {"FM-1": 5, "FM-2": 6, "FM-3": 3})
+        invalidos = [modo for modo in anotaciones.MODOS_DE_MAST if anotaciones.error_del_modo(modo)]
+        self.assertEqual(invalidos, [])
+
+    def test_listar_los_modos_ensena_los_de_mast_y_los_ya_usados(self):
+        anotaciones.anotar(self.raiz, anotacion("uno:2"))
+        lista = anotaciones.decidir(self.raiz, anotaciones.leer_argumentos(["--modos"])).mensaje
+        self.assertIn("FM-3.2  no-verifica", lista)
+        self.assertIn("edita-a-ciegas", lista)
+
+    def test_listar_los_modos_y_anotar_a_la_vez_no_se_admite(self):
+        opciones = anotaciones.leer_argumentos(["--modos", "--anotar", "uno:2", "--modo", "no-verifica"])
+        respuesta = anotaciones.decidir(self.raiz, opciones)
+        self.assertEqual(respuesta.codigo, anotaciones.NO_HECHO)
+        self.assertEqual(anotaciones.leer_anotaciones(self.raiz), [])
+
+    def test_un_modo_de_mast_se_anota_con_su_codigo(self):
+        mensaje = anotaciones.anotar(self.raiz, anotacion("uno:2", modo="no-verifica")).mensaje
+        self.assertIn("FM-3.2", mensaje)
+        self.assertNotIn("nuevo", mensaje)
+
+    def test_un_modo_propio_se_acepta_y_solo_la_primera_vez_se_avisa(self):
+        primera = anotaciones.anotar(self.raiz, anotacion("uno:2"))
+        segunda = anotaciones.anotar(self.raiz, anotacion("dos:2"))
+        self.assertEqual((primera.codigo, segunda.codigo), (anotaciones.HECHO, anotaciones.HECHO))
+        self.assertIn("modo nuevo", primera.mensaje)
+        self.assertNotIn("modo nuevo", segunda.mensaje)
+
+    def test_el_resumen_marca_los_modos_de_mast(self):
+        anotaciones.anotar(self.raiz, anotacion("uno:2", modo="no-verifica"))
+        anotaciones.anotar(self.raiz, anotacion("dos:2"))
+        resumen = anotaciones.resumir(self.raiz).mensaje
+        self.assertIn("no-verifica [MAST FM-3.2]", resumen)
+        self.assertNotIn("edita-a-ciegas [", resumen)
 
 
 if __name__ == "__main__":
