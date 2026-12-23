@@ -81,6 +81,7 @@ Versión **0.10.0**, en desarrollo. [Cambios](CHANGELOG.md) · [Cómo citarlo](C
 | Pieza | Qué hace |
 |---|---|
 | **Hook `bloquear-git`** | Antes de cada comando de Bash o PowerShell, bloquea `git add`, `git commit` y `git push`, los lance el agente principal o un subagente, y le pide que dé los comandos a la persona. Reconoce las opciones globales, `git.exe`, las rutas con espacios y `git stage`. Bloquea también crear un alias que las esconda, pero no ve uno que ya existiera ni una orden dentro de un script: es una barrera contra descuidos, no un sandbox |
+| **Hook `lecciones`** | Al empezar cada sesión, mete como contexto los tres modos de fallo que la persona más ha anotado en los últimos 30 días, cada uno con su última frase. Lo viejo no entra: el contexto es escaso. Sin anotaciones no dice nada. Probado con una sesión real de Claude Code |
 | **Hook `exigir-aprobacion`** | Bloquea las acciones de `acciones_sensibles` hasta que la persona aprueba esa llamada concreta. Apagado mientras el proyecto no defina ninguna |
 | **Comando `/guardrails:arranque`** | Al llegar a un ordenador: rama, si hay que hacer `git pull`, lo último que se hizo y el siguiente paso (de `MEMORY.md`, el plan y la spec activa). No cambia nada |
 | **Comando `/guardrails:cierre`** | Antes de irse: pasa las pruebas, actualiza `MEMORY.md` y el plan, resume la sesión con sus tokens y su coste estimado, y da los comandos de commit y push |
@@ -120,6 +121,16 @@ Plantillas, para copiar en cada proyecto:
 señal → propuesta → ✋ aprobación → cambio con su prueba → medida → se conserva o se deshace
   ▲                                                                          │
   └──────────────── .guardrails/mejoras.jsonl recuerda el resultado ◄────────┘
+```
+
+Y desde las sesiones, sin que nadie apunte nada:
+
+```text
+transcripciones → /guardrails:trazas agrupa → ✋ la persona lee y anota el primer error
+      ▲                                                       │
+      │                                    hook lecciones: entra en la siguiente sesión
+      │                                                       │
+      └──── /guardrails:mejorar mide si el error vuelve en tres sesiones nuevas ◄──┘
 ```
 
 - **Las señales salen de datos, no de la opinión del modelo:** controles en aviso o fallo, incidentes sin cerrar, fallos pendientes, el mismo agente bloqueado tres veces o más, errores que se repiten en las transcripciones, pruebas que nadie ha visto fallar y reglas que solo viven en texto. Un error de las transcripciones se da por corregido solo tras tres sesiones nuevas sin que vuelva.
@@ -248,7 +259,7 @@ printf '%s' '{"tool_input":{"command":"git status"}}' | node hooks/bloquear-git.
 ```text
 .claude-plugin/        plugin.json y marketplace.json
 assets/                demo-hooks.svg, la demo del README
-hooks/                 hooks.json, bloquear-git.js, exigir-aprobacion.js, aprobar.js, registrar-evento.js, medir-uso.js y el contrato (EVENTOS.md, evento.schema.json)
+hooks/                 hooks.json, bloquear-git.js, exigir-aprobacion.js, aprobar.js, registrar-evento.js, medir-uso.js, lecciones.js y el contrato (EVENTOS.md, evento.schema.json)
 commands/              arranque.md, cierre.md, auditar.md, comprobar.md, escalera.md, mejorar.md, panel.md, fallo.md, incidente.md, suite.md y trazas.md
 agents/                planner.md, implementer.md y reviewer.md
 scripts/               auditar.py, comprobar.py, escalera.py, eventos.py, incidentes.py, mejorar.py, panel.py, pruebas.py, suite.py, trazas.py y anotaciones.py (solo biblioteca estándar)
