@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import anotaciones  # noqa: E402
 import auditar  # noqa: E402
 import comprobar  # noqa: E402
 import escalera  # noqa: E402
@@ -158,20 +159,28 @@ def _de_bloqueos(raiz, registro):
     return mejoras
 
 
-def _mejora_de_traza(clave, senales, decisiones):
+# Husain y Shankar: se lee y se anota antes de cambiar nada. La mejora lo recuerda si nadie lo ha hecho.
+def _lectura_del_patron(raiz, clave):
+    modo = anotaciones.modo_principal(raiz, clave)
+    if not modo:
+        return "nadie ha leído sus líneas: anota una antes de cambiar nada"
+    return f"modo anotado: {modo}"
+
+
+def _mejora_de_traza(raiz, clave, senales, decisiones):
     mejora = crear_mejora(TRAZA, clave)
     desde = decisiones.get(mejora.id, {}).get("ts", 0)
     recientes = trazas.agrupar([senal for senal in senales if senal.ts > desde])
     patron = next((candidato for candidato in recientes if candidato.clave == clave), None)
     if not patron:
         return None
-    return mejora._replace(detalle=trazas.describir(patron))
+    return mejora._replace(detalle=f"{trazas.describir(patron)}; {_lectura_del_patron(raiz, clave)}")
 
 
 def _de_trazas(raiz, registro):
     senales, decisiones = trazas.leer_senales(raiz), ultimas_decisiones(registro)
     claves_del_arnes = [p.clave for p in trazas.agrupar(senales) if p.destino in trazas.DESTINOS_DEL_ARNES]
-    mejoras = [_mejora_de_traza(clave, senales, decisiones) for clave in claves_del_arnes]
+    mejoras = [_mejora_de_traza(raiz, clave, senales, decisiones) for clave in claves_del_arnes]
     return [mejora for mejora in mejoras if mejora]
 
 
@@ -366,7 +375,7 @@ def decidir(raiz, opciones):
 
 def main(argumentos):
     opciones = leer_argumentos(argumentos)
-    raiz = Path(opciones.ruta).resolve()
+    raiz = Path(opciones.ruta).absolute()
     if opciones.empezar or opciones.descartar or opciones.cerrar:
         respuesta = decidir(raiz, opciones)
         print(respuesta.mensaje)

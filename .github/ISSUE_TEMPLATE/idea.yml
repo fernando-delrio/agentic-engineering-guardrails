@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Antes de abrirla, mira [ESTUDIO_DE_FUTURO.md](https://github.com/fernando-delrio/agentic-engineering-guardrails/blob/main/ESTUDIO_DE_FUTURO.md): puede que ya esté pensada.
+        Antes de abrirla, mira los issues abiertos y el [CHANGELOG](https://github.com/fernando-delrio/agentic-engineering-guardrails/blob/main/CHANGELOG.md): puede que ya esté pensada o hecha.
   - type: textarea
     id: problema
     attributes:

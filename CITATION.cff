@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "Si usas este arnés o sus ideas, cítalo así."
+title: "agentic-engineering-guardrails"
+abstract: "Arnés para trabajar con agentes de IA sin perder el control: Git solo para la persona, aprobaciones de un solo uso, flujo SDD, revisión de trazas y un ciclo de mejora medido con aprobación humana."
+type: software
+authors:
+  - given-names: "Fernando"
+    family-names: "del Río"
+version: "0.10.0"
+date-released: "2026-12-23"
+license: MIT
+repository-code: "https://github.com/fernando-delrio/agentic-engineering-guardrails"
+keywords:
+  - harness engineering
+  - claude code
+  - ai agents
+  - guardrails
+  - evals

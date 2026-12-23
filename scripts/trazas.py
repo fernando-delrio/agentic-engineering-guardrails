@@ -128,8 +128,9 @@ def carpeta_de_transcripciones(raiz):
     base = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / CARPETA_DE_PROYECTOS
     if not base.is_dir():
         return None
-    nombre = NO_ALFANUMERICO.sub("-", str(raiz)).lower()
-    return next((carpeta for carpeta in base.iterdir() if carpeta.name.lower() == nombre), None)
+    # Claude Code nombra la carpeta con la ruta tal como la vio, y en Windows puede ser la corta (RUNNER~1) o la larga.
+    nombres = {NO_ALFANUMERICO.sub("-", str(forma)).lower() for forma in (raiz, raiz.resolve())}
+    return next((carpeta for carpeta in base.iterdir() if carpeta.name.lower() in nombres), None)
 
 
 def transcripciones(carpeta):
@@ -319,7 +320,7 @@ def leer_argumentos(argumentos):
 def main(argumentos):
     opciones = leer_argumentos(argumentos)
     formatear = FORMATO_POR_OPCION[opciones.como_json]
-    respuesta = revisar(Path(opciones.ruta).resolve(), opciones.carpeta, formatear)
+    respuesta = revisar(Path(opciones.ruta).absolute(), opciones.carpeta, formatear)
     print(respuesta.mensaje)
     return respuesta.codigo
 

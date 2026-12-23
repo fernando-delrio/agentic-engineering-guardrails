@@ -245,6 +245,14 @@ class PruebasConTrazas(ConProyecto):
         self.assertEqual(mejora.clave, "Edit: editar_sin_leer")
         self.assertIn("2 veces en 2 sesiones", mejora.detalle)
 
+    def test_la_mejora_dice_si_alguien_ha_leido_el_patron_y_que_modo_anoto(self):
+        self.sesion("uno", editar_sin_leer("a1", -90))
+        self.sesion("dos", editar_sin_leer("b1", -80))
+        self.assertIn("nadie ha leído", self.de_origen(mejorar.TRAZA)[0].detalle)
+        anotacion = {"referencia": "uno:2", "modo": "edita-a-ciegas", "primer_error": "Editó sin abrir el archivo.", "persona": PERSONA}
+        self.assertEqual(mejorar.anotaciones.anotar(self.raiz, anotacion).codigo, mejorar.HECHO)
+        self.assertIn("modo anotado: edita-a-ciegas", self.de_origen(mejorar.TRAZA)[0].detalle)
+
     def test_los_rojos_del_producto_no_pasan_al_ciclo_del_arnes(self):
         uso = {"type": "tool_use", "id": "a1", "name": "Bash", "input": {}}
         error = {"type": "tool_result", "tool_use_id": "a1", "is_error": True, "content": "Exit code 1"}

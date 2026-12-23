@@ -1,5 +1,6 @@
 """Revisión de trazas: clasifica con una lista cerrada, agrupa lo que se repite y no saca nada del contenido."""
 
+import ctypes
 import json
 import os
 import subprocess
@@ -15,6 +16,7 @@ import trazas  # noqa: E402
 
 SECRETO = "CLAVE_QUE_NO_SALE"
 HORA = "2026-12-23T10:00:00.000Z"
+CARACTERES_DE_RUTA = 1024
 
 
 def uso_de_herramienta(identificador, nombre):
@@ -34,6 +36,12 @@ def mensaje_de_la_persona(texto, **extra):
 def editar_sin_leer(identificador):
     texto = f"<tool_use_error>File has not been read yet. Read it first. {SECRETO}</tool_use_error>"
     return [uso_de_herramienta(identificador, "Edit"), error_de_herramienta(identificador, texto)]
+
+
+def nombre_corto(ruta):
+    espacio = ctypes.create_unicode_buffer(CARACTERES_DE_RUTA)
+    ctypes.windll.kernel32.GetShortPathNameW(str(ruta), espacio, CARACTERES_DE_RUTA)
+    return espacio.value
 
 
 def escribir_jsonl(ruta, lineas):
@@ -162,6 +170,20 @@ class PruebasDelInforme(ConTranscripciones):
         proceso = self.ejecutar()
         self.assertEqual(proceso.returncode, trazas.NO_HECHO)
         self.assertIn("No hay transcripciones", proceso.stdout)
+
+    # En el runner de Windows la carpeta temporal tiene nombre corto (RUNNER~1) y resolve() lo alarga: así falló la CI.
+    @unittest.skipUnless(sys.platform == "win32", "los nombres cortos 8.3 solo existen en Windows")
+    def test_encuentra_la_carpeta_con_el_nombre_corto_de_windows(self):
+        largo = self.raiz / "carpeta con nombre largo"
+        largo.mkdir()
+        corto = nombre_corto(largo)
+        if corto == str(largo):
+            self.skipTest("este disco no guarda nombres cortos")
+        self.raiz = Path(corto)
+        self.carpeta = self.configuracion / trazas.CARPETA_DE_PROYECTOS / trazas.NO_ALFANUMERICO.sub("-", corto)
+        self.sesion("uno", editar_sin_leer("a1"))
+        self.sesion("dos", editar_sin_leer("b1"))
+        self.assertEqual(self.ejecutar().returncode, trazas.HECHO)
 
     def test_encuentra_la_carpeta_aunque_cambie_la_mayuscula_de_la_unidad(self):
         self.carpeta = self.carpeta.with_name(self.carpeta.name.swapcase())
