@@ -1,5 +1,16 @@
 # Cambios
 
+## 0.11.0 — 24/12/2026 (en desarrollo)
+
+El hook `bloquear-git` distingue entre citar una orden de Git y ejecutarla. El fallo no se buscó: salió en las cinco primeras anotaciones de trazas en un proyecto real, con el ciclo de aprendizaje de la 0.10.0.
+
+- **El fallo, medido:** en ese proyecto el hook bloqueó 11 veces y ninguna era un add, commit o push de verdad. 9 eran texto que solo citaba la orden: documentación escrita con un heredoc, el JSON con el que se prueba el propio hook o una lista de órdenes dentro de un script. Los otros 2 eran de una versión anterior del hook. Es el mismo error que el corrector `no-escribe` tenía en la 0.9.0, ahora en el hook.
+- **El arreglo** (`hooks/solo-texto.cjs`): antes de buscar Git, se tapa el texto que solo es dato. Es el cuerpo de un heredoc que va a `cat` o `tee` hacia un archivo, o el texto entre comillas simples de un `echo` o `printf`. Solo se tapa si nada en el mismo comando puede ejecutarlo: ni una tubería hacia una shell o un intérprete, ni un archivo que se lance después (un script, un archivo oculto, las carpetas de Git, de hooks o de la CI), ni una sustitución `$(…)` dentro del texto. Ante la duda, el comando se revisa entero.
+- **Corregido antes de publicar:** la primera versión del arreglo dejaba lanzar un archivo escrito como dato sin nombrarlo (`sh *.txt`, `ls | xargs sh`, `npm run` o `make`). Lo encontró la revisión de código. Ahora, si un comando escribe texto en un archivo, el resto solo puede hacer cosas que no ejecutan nada (`ls`, `cat`, `mkdir`, `echo`…).
+- **El precio:** de los 9 falsos positivos medidos, pasan 2. Los otros 7 siguen bloqueados a propósito, porque el mismo comando ejecutaba también Python, `sed` o un script recién escrito. El mensaje de bloqueo lo explica: si solo se citaba la orden, que se escriba con la herramienta de editar archivos.
+- **Pruebas:** 66 casos que tienen que seguir bloqueados y 22 que tienen que pasar (`tests/casos_bloquear_git.json`). Diez roturas hechas a propósito del filtro, todas detectadas. El incidente `hook-confunde-mencionar-con-ejecutar` pasó de rojo a verde.
+- **Sin revisión de ataque independiente todavía:** el agente que iba a intentar colar una orden de Git por el filtro no llegó a probar nada, porque lo paró una comprobación de seguridad de la sesión. Los casos de bloqueo los escribió quien escribió el filtro. Si encuentras una forma de ejecutar Git que el hook nuevo deje pasar, ábrelo como issue con la plantilla «Un agente se saltó un guardarraíl», como indica `SECURITY.md`, y se convertirá en prueba.
+
 ## 0.10.0 — 23/12/2026 (en desarrollo)
 
 El arnés encuentra solo los errores que se repiten en las sesiones, sin que nadie los apunte. Es la segunda parte de la idea 9 del estudio de futuro: la revisión de trazas.

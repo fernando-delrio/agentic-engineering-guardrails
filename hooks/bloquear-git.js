@@ -1,4 +1,5 @@
 const { anotarEvento, leerEntrada } = require('./eventos.cjs')
+const { quitarTexto } = require('./solo-texto.cjs')
 
 // Hook PreToolUse del plugin guardrails: Git es de la persona.
 // Por qué un hook y no una frase en CLAUDE.md: una frase se puede olvidar o saltar; esto se
@@ -28,12 +29,13 @@ const explicacion = (orden) =>
     `Bloqueado por el plugin guardrails: \`git ${orden}\` lo ejecuta solo la persona.`,
     'Deja los cambios preparados y dale los comandos (git add, git commit -m "…", git push)',
     'para que los lance en su terminal. No intentes saltarte este bloqueo con otra forma de llamar a git.',
+    'Si solo citabas la orden en un texto, escríbelo con la herramienta de editar archivos, no con la terminal.',
   ].join('\n')
 
 const revisarComando = async () => {
   // Si la entrada no es JSON llega null: no hay comando que revisar.
   const entrada = await leerEntrada()
-  const comando = comandoDe(entrada)
+  const comando = quitarTexto(comandoDe(entrada))
   const coincidencia = comando.match(ORDEN_DE_GIT_RESERVADA) ?? comando.match(ALIAS_DE_ORDEN_RESERVADA)
   if (!coincidencia) return
   anotarEvento(entrada, 'tool.blocked', { herramienta: entrada.tool_name ?? '', regla: `git.${coincidencia[1].toLowerCase()}` })

@@ -1,0 +1,21 @@
+{
+  "id": "hook-confunde-mencionar-con-ejecutar",
+  "que_paso": "En un proyecto real, de 11 bloqueos de bloquear-git ninguno fue un git add, commit o push de verdad: 9 eran texto que solo citaba la orden (documentación escrita con un heredoc, JSON de prueba pasado al propio hook, una lista de comandos en un script) y la versión actual los sigue bloqueando. El agente tuvo que rehacer el trabajo por otro camino.",
+  "por_que_fallo_el_arnes": "La regla busca git seguido de add, commit o push en todo el texto del comando, sin distinguir lo que se ejecuta de lo que solo se escribe en un archivo o se imprime.",
+  "comprobacion": {
+    "tipo": "hook",
+    "hook": "plugin:hooks/bloquear-git.js",
+    "entrada": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "cat > docs/notas.md <<'FIN'\n- Sin git add, commit ni push: los lanza la persona.\nFIN"
+      }
+    },
+    "esperado": "deja_pasar"
+  },
+  "estado": "aceptado",
+  "fecha": "2026-12-24",
+  "visto_en_rojo": "se esperaba «deja_pasar» y el hook dice «bloquea»",
+  "aceptado_por": "Fernando",
+  "sello": "021bcadf51084c2a58419e7fd42e772771493dbf5166bdceafd85019d009f8f3"
+}

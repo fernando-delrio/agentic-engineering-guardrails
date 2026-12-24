@@ -6,7 +6,7 @@ type: software
 authors:
   - given-names: "Fernando"
     family-names: "del Río"
-version: "0.10.0"
+version: "0.11.0"
 date-released: "2026-12-23"
 license: MIT
 repository-code: "https://github.com/fernando-delrio/agentic-engineering-guardrails"
