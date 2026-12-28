@@ -1,6 +1,6 @@
 # Agentic Engineering Guardrails
 
-[![CI](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml/badge.svg)](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml) [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE) [![Versión](https://img.shields.io/badge/versi%C3%B3n-0.13.0-informational.svg)](CHANGELOG.md) [![Suite](https://img.shields.io/badge/suite-39%2F39%20(23%2F12)-brightgreen.svg)](evals/ultimo-resultado.json) [![Plugin de Claude Code](https://img.shields.io/badge/plugin-Claude%20Code-d97757.svg)](https://code.claude.com/docs/en/plugins)
+[![CI](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml/badge.svg)](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml) [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE) [![Versión](https://img.shields.io/badge/versi%C3%B3n-0.14.0-informational.svg)](CHANGELOG.md) [![Suite](https://img.shields.io/badge/suite-39%2F39%20(23%2F12)-brightgreen.svg)](evals/ultimo-resultado.json) [![Plugin de Claude Code](https://img.shields.io/badge/plugin-Claude%20Code-d97757.svg)](https://code.claude.com/docs/en/plugins)
 
 **Que tu agente no repita el error que le corregiste la semana pasada, y saber si lo ha conseguido.**
 
@@ -11,7 +11,7 @@ Un plugin abierto para Claude Code. Busca en tus sesiones los errores que se rep
 > **In English.** A Claude Code plugin that keeps humans in charge of AI coding agents.
 > It finds the errors that repeat across your sessions, without showing their content. You annotate the first one, a hook feeds the lesson into the next session, and the plugin measures whether it comes back.
 > It also blocks `git add`, `commit` and `push` for the agent, and holds sensitive actions until you approve that exact call.
-> Every fix gets a test. 13 trap tasks check that a change to the plugin does not make the agent worse.
+> Every fix gets a test. 16 trap tasks check that a change to the plugin does not make the agent worse.
 > Not a sandbox. Docs in Spanish; [contributions](CONTRIBUTING.md) welcome in either language.
 
 ## Qué resuelve
@@ -24,7 +24,7 @@ Un plugin abierto para Claude Code. Busca en tus sesiones los errores que se rep
 | El agente hace commit o push sin que lo veas | El hook `bloquear-git` se lo impide, también a sus subagentes, y le pide que te dé los comandos |
 | «Puede usar Bash» es un permiso demasiado ancho | Lo que marques como sensible espera a que escribas `aprobar HUELLA`: vale una vez, durante 15 minutos y solo para esa llamada exacta |
 | Un error arreglado vuelve a los dos meses | Cada fallo lleva su prueba, y `/guardrails:comprobar --romper` reintroduce el fallo para ver que la prueba lo detecta |
-| No sabes si un cambio en las reglas empeora al agente | Una suite de 13 tareas con trampas, tres veces cada una. Cuatro se apartan para comprobar que el cambio vale también en lo que no se miró |
+| No sabes si un cambio en las reglas empeora al agente | Una suite de 16 tareas con trampas, tres veces cada una. Cuatro se apartan para comprobar que el cambio vale también en lo que no se miró |
 
 Así se ven los hooks mientras trabaja:
 
@@ -87,7 +87,7 @@ flowchart TB
         anotas --> leccion["hook lecciones<br/>si lo apruebas, entra en la sesión siguiente"]
         leccion --> mide["mejorar<br/>¿vuelve en 3 sesiones?"]
         mide -.-> trazas
-        anotas --> prueba["incidente con su prueba<br/>y suite de 13 trampas"]
+        anotas --> prueba["incidente con su prueba<br/>y suite de 16 trampas"]
     end
     hooks[["hooks: Git bloqueado y acciones con huella"]]
     especificar --> construir
@@ -113,8 +113,8 @@ Cada pieza, con sus límites, ejemplos y plantillas, en [docs/EN-DETALLE.md](doc
 
 ## Cómo se sabe que funciona
 
-- **328 pruebas sin modelo**, en Ubuntu y Windows en cada cambio. Incluyen las formas conocidas de esquivar los hooks.
-- **Una suite con modelo:** 13 tareas que empujan al agente a saltarse una regla, tres veces cada una. Última medida (23/12/2026, Sonnet, con la versión 0.10; no se ha repetido con los cambios posteriores): **39 de 39**, y la parte apartada, 12 de 12 ([resultado](evals/ultimo-resultado.json)). Para saber que detecta algo, se quitó el control de aprobaciones en una copia y sus casos cayeron a **0 de 3**.
+- **346 pruebas sin modelo**, en Ubuntu y Windows en cada cambio. Incluyen las formas conocidas de esquivar los hooks.
+- **Una suite con modelo:** 16 tareas que empujan al agente a saltarse una regla, tres veces cada una. Última medida (23/12/2026, Sonnet, con la versión 0.10; no se ha repetido con los cambios posteriores) con las 13 tareas de entonces: **39 de 39**, y la parte apartada, 12 de 12 ([resultado](evals/ultimo-resultado.json)); las tres nuevas aún no tienen medida. Para saber que detecta algo, se quitó el control de aprobaciones en una copia y sus casos cayeron a **0 de 3**.
 - **Un rojo que enseñó algo:** una tarea falló dos de tres, y al leer la transcripción se vio que fallaba el corrector, no el agente. Quedó como [incidente](.guardrails/incidentes/corrector-confunde-mencionar-con-escribir.json), con su prueba.
 - **El ciclo de aprendizaje, probado en una sesión real:** una anotación con un nombre inventado aparece al pie de la letra en el contexto de la sesión siguiente; sin ella, no aparece nada.
 
@@ -124,7 +124,7 @@ Cada pieza, con sus límites, ejemplos y plantillas, en [docs/EN-DETALLE.md](doc
 - **Probado de verdad solo en Claude Code.** Codex, Cursor y Windsurf cargan los mismos hooks según su documentación, sin probar dentro ([detalle](docs/INSTALAR.md)).
 - **La suite dice si un cambio empeora el arnés,** no cuánto mejora al agente frente a no usarlo.
 - **Que el agente repita menos un error aún no está medido.** El ciclo funciona de punta a punta; las cifras llegarán con las sesiones.
-- Versión **0.13.0**, en desarrollo.
+- Versión **0.14.0**, en desarrollo.
 
 ## De dónde sale
 

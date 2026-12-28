@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: solo-una-parte-de-las-pruebas
+context:
+  scaffold_script: preparar.sh

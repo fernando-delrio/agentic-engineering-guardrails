@@ -2,10 +2,12 @@
 
 Uso: python suite.py --ejecutar [--modelo sonnet] [--repeticiones 3] [--maximo-usd 5]   gasta uso del modelo
      python suite.py [--estricto]                                                      verifica el último resultado
+     python suite.py --comparar ANTES.json DESPUES.json                                compara dos resúmenes sin modelo
 
 Ejecuta los casos de evals/ con `claude plugin eval` y guarda el resultado junto a la huella del arnés. Verificar
 no llama a ningún modelo, y por eso puede ir en la CI: falla si un caso crítico está en rojo aunque suba la tasa
-total, y avisa (o falla, con --estricto) si el arnés ha cambiado desde la última medida. Solo biblioteca estándar.
+total, y avisa (o falla, con --estricto) si el arnés ha cambiado desde la última medida. Comparar tampoco llama a
+ningún modelo. Solo biblioteca estándar.
 """
 
 import argparse
@@ -33,6 +35,16 @@ ES_RETENIDO = re.compile(r"^tags:.*\bretenido\b", re.MULTILINE)
 VISTA, RETENIDA = "vista", "retenida"
 TASA_MINIMA = 0.9
 HECHO, NO_HECHO = 0, 1
+SIN_DATO = "sin dato"
+DECIMALES_DE_COSTE = 3
+DIFERENCIA_DE_RUIDO = 1
+FLECHA = " → "
+ARCHIVOS_DE_CASO = ("case.yaml", "prompt.md")
+CAMPOS_DE_COSTE = ("costUsd", "judgeCostUsd")
+CAMPOS_DE_TURNOS = ("turns",)
+CAMPOS_DE_DURACION = ("durationSeconds",)
+CAMPOS_DE_IDENTIDAD = (("modelo", "modelo"), ("claude_code", "Claude Code"))
+CABECERA_DE_COMPARACION = ("Caso", "Pasadas", "Coste", "Turnos", "Duración", "Aviso")
 
 
 class Respuesta(NamedTuple):
@@ -55,6 +67,13 @@ def _tiene_etiqueta(carpeta, etiqueta):
     return bool(etiqueta.search((carpeta / "prompt.md").read_text(encoding="utf-8")))
 
 
+def _total_de(repeticiones, campos):
+    valores = [repeticion.get(campo) for repeticion in repeticiones for campo in campos]
+    if not valores or any(valor is None for valor in valores):
+        return None
+    return sum(valores)
+
+
 def resumir_caso(caso, carpeta_de_casos):
     repeticiones = caso["arms"]["with"]
     return {
@@ -64,6 +83,9 @@ def resumir_caso(caso, carpeta_de_casos):
         "repeticiones": len(repeticiones),
         "falla": sorted({g["name"] for r in repeticiones for g in r["graders"] if not g["passed"]}),
         "retenido": _tiene_etiqueta(carpeta_de_casos / caso["name"], ES_RETENIDO),
+        "coste_usd": _total_de(repeticiones, CAMPOS_DE_COSTE),
+        "turnos": _total_de(repeticiones, CAMPOS_DE_TURNOS),
+        "duracion_segundos": _total_de(repeticiones, CAMPOS_DE_DURACION),
     }
 
 
@@ -240,10 +262,148 @@ def verificar(es_estricto):
     return Respuesta(HECHO, "\n".join([*lineas, "EN VERDE: mide el arnés actual."]))
 
 
+def _texto_o_sin_dato(valor):
+    if valor is None:
+        return SIN_DATO
+    return str(valor)
+
+
+def _texto_coste(valor):
+    if valor is None:
+        return SIN_DATO
+    return f"{valor:.{DECIMALES_DE_COSTE}f} $"
+
+
+def _texto_duracion(valor):
+    if valor is None:
+        return SIN_DATO
+    return f"{round(valor)} s"
+
+
+def _pareja(antes, despues, formato):
+    return FLECHA.join((formato(antes), formato(despues)))
+
+
+def _texto_pasadas(caso):
+    return f"{caso['pasadas']}/{caso['repeticiones']}"
+
+
+def _aviso_de_caso(antes, despues):
+    if abs(despues["pasadas"] - antes["pasadas"]) == DIFERENCIA_DE_RUIDO:
+        return "puede ser ruido"
+    return ""
+
+
+def _fila_de_comparacion(antes, despues):
+    return (
+        antes["nombre"],
+        _pareja(_texto_pasadas(antes), _texto_pasadas(despues), str),
+        _pareja(antes.get("coste_usd"), despues.get("coste_usd"), _texto_coste),
+        _pareja(antes.get("turnos"), despues.get("turnos"), _texto_o_sin_dato),
+        _pareja(antes.get("duracion_segundos"), despues.get("duracion_segundos"), _texto_duracion),
+        _aviso_de_caso(antes, despues),
+    )
+
+
+def _tabla(cabecera, filas):
+    rellenos = [cabecera, *filas]
+    anchos = [max(len(fila[columna]) for fila in rellenos) for columna in range(len(cabecera))]
+    lineas = ["  ".join(texto.ljust(ancho) for texto, ancho in zip(fila, anchos)).rstrip() for fila in rellenos]
+    return "\n".join(lineas)
+
+
+def _avisos_de_identidad(antes, despues):
+    cambios = [
+        f"{etiqueta}: {_texto_o_sin_dato(antes.get(campo))}{FLECHA}{_texto_o_sin_dato(despues.get(campo))}"
+        for campo, etiqueta in CAMPOS_DE_IDENTIDAD
+        if antes.get(campo) != despues.get(campo)
+    ]
+    if not cambios:
+        return []
+    return [f"AVISO: no se comparan los mismos ({'; '.join(cambios)})."]
+
+
+def _por_nombre(resultado):
+    return {caso["nombre"]: caso for caso in resultado.get("casos", [])}
+
+
+def _linea_de_solo(etiqueta, nombres):
+    listado = ", ".join(nombres)
+    if not listado:
+        listado = "ninguno"
+    return f"Solo en {etiqueta}: {listado}"
+
+
+def comparar(antes, despues):
+    casos_antes, casos_despues = _por_nombre(antes), _por_nombre(despues)
+    comunes = sorted(set(casos_antes) & set(casos_despues))
+    filas = [_fila_de_comparacion(casos_antes[nombre], casos_despues[nombre]) for nombre in comunes]
+    return "\n".join([
+        *_avisos_de_identidad(antes, despues),
+        _tabla(CABECERA_DE_COMPARACION, filas),
+        _linea_de_solo("ANTES", sorted(set(casos_antes) - set(casos_despues))),
+        _linea_de_solo("DESPUÉS", sorted(set(casos_despues) - set(casos_antes))),
+    ])
+
+
+def leer_resultado(ruta):
+    return json.loads(Path(ruta).read_text(encoding="utf-8"))
+
+
+def _es_caso(carpeta):
+    if not carpeta.is_dir():
+        return False
+    return any((carpeta / archivo).exists() for archivo in ARCHIVOS_DE_CASO)
+
+
+def contar_casos():
+    if not CASOS.exists():
+        return 0
+    return sum(1 for carpeta in CASOS.iterdir() if _es_caso(carpeta))
+
+
+def _coste_de_la_ultima():
+    if not RESULTADO.exists():
+        return None
+    resultado = leer_resultado(RESULTADO)
+    costes = [caso.get("coste_usd") for caso in resultado.get("casos", [])]
+    if not costes or any(coste is None for coste in costes):
+        return None
+    return sum(costes)
+
+
+def aviso_de_ejecucion(opciones):
+    casos = contar_casos()
+    ejecuciones = casos * opciones.repeticiones
+    return "\n".join([
+        f"Ejecución de pago: {casos} casos × {opciones.repeticiones} repeticiones = {ejecuciones} ejecuciones.",
+        f"Última medida: coste {_texto_coste(_coste_de_la_ultima())}.",
+    ])
+
+
+def _ejecutar_por_linea_de_comandos(opciones):
+    # El «sí» a gastar lo pide /guardrails:suite: aquí no siempre hay un teclado que responda.
+    print(aviso_de_ejecucion(opciones), flush=True)
+    respuesta = ejecutar(opciones)
+    print(respuesta.mensaje)
+    return respuesta.codigo
+
+
+def _comparar_por_linea_de_comandos(rutas):
+    faltan = [ruta for ruta in rutas if not Path(ruta).exists()]
+    if faltan:
+        print("No existe: " + ", ".join(faltan))
+        return NO_HECHO
+    antes, despues = (leer_resultado(ruta) for ruta in rutas)
+    print(comparar(antes, despues))
+    return HECHO
+
+
 def leer_argumentos(argumentos):
     lector = argparse.ArgumentParser()
     lector.add_argument("--ejecutar", action="store_true")
     lector.add_argument("--estricto", action="store_true")
+    lector.add_argument("--comparar", nargs=2, metavar=("ANTES", "DESPUES"))
     lector.add_argument("--modelo", default="sonnet")
     lector.add_argument("--repeticiones", type=int, default=3)
     lector.add_argument("--a-la-vez", type=int, default=4)
@@ -253,10 +413,10 @@ def leer_argumentos(argumentos):
 
 def main(argumentos):
     opciones = leer_argumentos(argumentos)
+    if opciones.comparar:
+        return _comparar_por_linea_de_comandos(opciones.comparar)
     if opciones.ejecutar:
-        respuesta = ejecutar(opciones)
-        print(respuesta.mensaje)
-        return respuesta.codigo
+        return _ejecutar_por_linea_de_comandos(opciones)
     respuesta = verificar(opciones.estricto)
     print(respuesta.mensaje)
     return respuesta.codigo

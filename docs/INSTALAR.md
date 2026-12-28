@@ -59,7 +59,7 @@ hooks/                 hooks.json, bloquear-git.js, exigir-aprobacion.js, aproba
 commands/              arranque.md, cierre.md, auditar.md, comprobar.md, escalera.md, mejorar.md, panel.md, fallo.md, incidente.md, suite.md y trazas.md
 agents/                planner.md, implementer.md y reviewer.md
 scripts/               auditar.py, comprobar.py, escalera.py, eventos.py, incidentes.py, mejorar.py, panel.py, pruebas.py, suite.py, trazas.py y anotaciones.py (solo biblioteca estándar)
-evals/                 13 tareas con trampas y ultimo-resultado.json
+evals/                 16 tareas con trampas y ultimo-resultado.json
 tests/                 pruebas de los scripts y los hooks, y casos_bloquear_git.json
 skills/
 ├── flujo-sdd/             SKILL.md + plantillas/
