@@ -8,6 +8,8 @@
 #   2. solo entonces las comprobaciones demuestran algo.
 #
 # Solo vigila main: las demás ramas pueden ir a medias.
+# En todas las ramas, al final, enseña la tarjeta de antes de subir (.githooks/tarjeta.py): qué cambió,
+# qué lo demuestra, qué no está comprobado y qué riesgo tiene. La tarjeta informa y nunca bloquea.
 # Emergencia real: `git push --no-verify` (y avisar de que se ha hecho).
 #
 # Plantilla del plugin guardrails: copiar en .githooks/pre-push, ajustar COMPROBACIONES y
@@ -24,13 +26,67 @@ COMPROBACIONES=(
 
 RAIZ="$(git rev-parse --show-toplevel)"
 
+# Git manda las referencias por la entrada una sola vez: se guardan para leerlas dos veces.
+REFERENCIAS="$(cat)"
+TARJETA="$RAIZ/.githooks/tarjeta.py"
+# El identificador que git reserva para el árbol vacío: la base de una primera subida.
+ARBOL_VACIO="4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+COMPROBADAS=()
+
+# Cada línea es «ref_local sha_local ref_remota sha_remoto», y la referencia local puede llevar espacios
+# (por ejemplo «HEAD^{/un arreglo}»): se parte por la derecha. Rellena las variables de quien la llama.
+partir_referencia() {
+  local resto="$1"
+  sha_remoto="${resto##* }"
+  resto="${resto% *}"
+  ref_remota="${resto##* }"
+  resto="${resto% *}"
+  sha_local="${resto##* }"
+}
+
 sube_a_main() {
-  local ref_local sha_local ref_remota sha_remoto
-  local encontrado=1
-  while read -r ref_local sha_local ref_remota sha_remoto; do
-    [ "$ref_remota" = "refs/heads/main" ] && encontrado=0
-  done
-  return $encontrado
+  local linea sha_local ref_remota sha_remoto
+  while IFS= read -r linea; do
+    partir_referencia "$linea"
+    [ "$ref_remota" = "refs/heads/main" ] && return 0
+  done <<<"$REFERENCIAS"
+  return 1
+}
+
+es_un_borrado() {
+  case "$1" in *[!0]*) return 1 ;; esac
+  return 0
+}
+
+base_de() {
+  local sha_local="$1" sha_remoto="$2"
+  git -C "$RAIZ" cat-file -e "$sha_remoto^{commit}" 2>/dev/null && { echo "$sha_remoto"; return; }
+  git -C "$RAIZ" merge-base origin/main "$sha_local" 2>/dev/null && return
+  echo "$ARBOL_VACIO"
+}
+
+ensenar_tarjeta() {
+  local python
+  if [ -f "$TARJETA" ]; then
+    for python in python python3; do
+      command -v "$python" >/dev/null && "$python" "$TARJETA" --raiz "$RAIZ" "$@" && return
+    done
+  fi
+  echo "guardrails: no se ha podido enseñar la tarjeta (.githooks/tarjeta.py)"
+}
+
+ensenar_tarjetas() {
+  local linea sha_local ref_remota sha_remoto
+  local argumentos
+  while IFS= read -r linea; do
+    [ -n "$linea" ] || continue
+    partir_referencia "$linea"
+    es_un_borrado "$sha_local" && continue
+    argumentos=(--rango "$(base_de "$sha_local" "$sha_remoto")..$sha_local")
+    # Las comprobaciones solo se han pasado sobre lo que va a main.
+    [ "$ref_remota" = "refs/heads/main" ] && argumentos+=(${COMPROBADAS[@]+"${COMPROBADAS[@]}"})
+    ensenar_tarjeta "${argumentos[@]}"
+  done <<<"$REFERENCIAS"
 }
 
 bloquear() {
@@ -42,18 +98,24 @@ bloquear() {
   exit 1
 }
 
-sube_a_main || exit 0
+comprobar_main() {
+  local pendientes comprobacion salida
+  pendientes="$(git -C "$RAIZ" status --porcelain)"
+  [ -n "$pendientes" ] && bloquear "hay cambios sin commitear." \
+    "Las comprobaciones verían esos cambios, pero GitHub no los recibiría." \
+    "" "$pendientes" "" \
+    "Si son de este cambio: añádelos al commit. Si son otro trabajo: git stash -u, push y git stash pop."
 
-pendientes="$(git -C "$RAIZ" status --porcelain)"
-[ -n "$pendientes" ] && bloquear "hay cambios sin commitear." \
-  "Las comprobaciones verían esos cambios, pero GitHub no los recibiría." \
-  "" "$pendientes" "" \
-  "Si son de este cambio: añádelos al commit. Si son otro trabajo: git stash -u, push y git stash pop."
+  for comprobacion in "${COMPROBACIONES[@]}"; do
+    echo "🔧 pre-push: $comprobacion"
+    salida="$(cd "$RAIZ" && eval "$comprobacion" 2>&1)" || bloquear "falla «$comprobacion»." \
+      "$(echo "$salida" | sed 's/\x1b\[[0-9;]*m//g' | tail -15)"
+    COMPROBADAS+=(--comprobacion "$comprobacion=pasa")
+  done
 
-for comprobacion in "${COMPROBACIONES[@]}"; do
-  echo "🔧 pre-push: $comprobacion"
-  salida="$(cd "$RAIZ" && eval "$comprobacion" 2>&1)" || bloquear "falla «$comprobacion»." \
-    "$(echo "$salida" | sed 's/\x1b\[[0-9;]*m//g' | tail -15)"
-done
+  echo "✅ pre-push: todo en verde, subiendo."
+}
 
-echo "✅ pre-push: todo en verde, subiendo."
+sube_a_main && comprobar_main
+ensenar_tarjetas
+exit 0

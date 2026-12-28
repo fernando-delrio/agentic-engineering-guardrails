@@ -28,6 +28,9 @@ const RETORNO_DE_CARRO = /\r$/
 const OPCION_O_REDIRECCION = /^[-<>&]/
 const COMILLAS_DE_LOS_EXTREMOS = /^["']|["']$/g
 const SIN_EFECTO = '/dev/null'
+const ASIGNACIONES_DE_ENTORNO = /^\s*(?:\w+=(?:"[^"]*"|'[^']*'|[^\s"']*)\s+)+/
+const FIN_SIN_EFECTO = new Set(['\n', ';'])
+const COMENTARIO = '#'
 
 const separadorEn = (texto, posicion) => {
   const separador = SEPARADORES.find((candidato) => texto.startsWith(candidato, posicion)) ?? ''
@@ -142,10 +145,9 @@ const sinComillas = (palabra) => palabra.replace(COMILLAS_DE_LOS_EXTREMOS, '')
 
 const nombreDeArchivo = (ruta) => ruta.split(SEPARADOR_DE_RUTA).pop()
 
-const programaDe = (contexto, tramo) => {
-  const primera = sinComillas(trozoDe(contexto, tramo).match(PRIMERA_PALABRA)?.[1] ?? '')
-  return nombreDeArchivo(primera).replace(EXTENSION_EXE, '').toLowerCase()
-}
+const nombreDePrograma = (palabra) => nombreDeArchivo(sinComillas(palabra)).replace(EXTENSION_EXE, '').toLowerCase()
+
+const programaDe = (contexto, tramo) => nombreDePrograma(trozoDe(contexto, tramo).match(PRIMERA_PALABRA)?.[1] ?? '')
 
 // Un intérprete sin archivo de programa lee el código de la entrada; con archivo, la entrada son datos.
 const ejecutaLoQueRecibe = (contexto, tramo) => {
@@ -204,14 +206,38 @@ const comillasDeDato = (contexto, indice) => {
   return contexto.simples.filter((comillas) => tramo.inicio <= comillas.inicio && comillas.fin <= tramo.fin)
 }
 
-const quitarTexto = (comando) => {
-  const heredocs = heredocsDe(comando)
+const contextoDe = (comando, heredocs) => {
   const tapado = taparTramos(comando, heredocs.map((heredoc) => heredoc.tapa))
   const escaneo = escanear(tapado)
-  const contexto = { texto: comando, tapado, tramos: trocear(tapado, escaneo.separadores), simples: escaneo.simples }
+  return { texto: comando, tapado, tramos: trocear(tapado, escaneo.separadores), simples: escaneo.simples }
+}
+
+const quitarTexto = (comando) => {
+  const heredocs = heredocsDe(comando)
+  const contexto = contextoDe(comando, heredocs)
   const cuerpos = heredocs.filter((heredoc) => cuerpoEsDato(contexto, heredoc)).map((heredoc) => heredoc.cuerpo)
   const comillas = contexto.tramos.flatMap((tramo, indice) => comillasDeDato(contexto, indice))
   return taparTramos(comando, [...cuerpos, ...comillas])
 }
 
-module.exports = { quitarTexto }
+const describirTramo = (visible, tramo) => {
+  const trozo = visible.slice(tramo.inicio, tramo.fin).replace(ASIGNACIONES_DE_ENTORNO, '').trim()
+  const palabra = trozo.match(PRIMERA_PALABRA)?.[1] ?? ''
+  return { programa: nombreDePrograma(palabra), argumentos: trozo.slice(palabra.length).trim(), despues: tramo.separador }
+}
+
+const esUnaOrden = ({ programa }) => programa !== '' && !programa.startsWith(COMENTARIO)
+
+// Un salto de línea o un punto y coma al final no cambian con qué código sale el comando.
+const cerrarElUltimo = (orden, indice, ordenes) => {
+  if (indice < ordenes.length - 1 || !FIN_SIN_EFECTO.has(orden.despues)) return orden
+  return { ...orden, despues: '' }
+}
+
+const tramosDe = (comando) => {
+  const visible = quitarTexto(comando)
+  const { tramos } = contextoDe(comando, heredocsDe(comando))
+  return tramos.map((tramo) => describirTramo(visible, tramo)).filter(esUnaOrden).map(cerrarElUltimo)
+}
+
+module.exports = { quitarTexto, tramosDe }

@@ -43,6 +43,9 @@ solo se dice cuándo leerlo. Si algo se vuelve regla fija en MEMORY.md, se sube 
 
 ## Verificación
 - Nada se da por hecho sin pasar pruebas, lint y formato, y enseñar su salida real.
+- Las pruebas se ejecutan solas, sin `| tail` ni `|| true` detrás: así queda registrado si pasaron.
+- Nunca se cambia una prueba para que pase. Si la prueba está mal, se dice y por qué antes de tocarla.
+- Al terminar una tarea, enseña `/guardrails:tarjeta` tal cual sale.
 - Cambios visuales: abrir la página con el MCP del navegador, revisar la consola y la vista de 375 px.
 
 ## Lee esto cuando toques…

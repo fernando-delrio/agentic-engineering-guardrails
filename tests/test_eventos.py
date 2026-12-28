@@ -22,8 +22,16 @@ VALIDOS = [
     {**COMUN, "tipo": "check.executed", "fallo_id": "0123abcd", "nivel": "romper", "resultado": "falla"},
     {**COMUN, "tipo": "session.usage", "modelo": "claude-sonnet-5-5", "mensajes": 2, "entrada": 1, "salida": 2, "cache_escritura": 0, "cache_lectura": 9},
     {**COMUN, "tipo": "session.cost_estimate", "usd": 1.25, "fuente": "claude-code"},
+    {**COMUN, "tipo": "tests.run", "resultado": "sin_pruebas", "alcance": "parcial"},
+    {**COMUN, "tipo": "lesson.shown", "cantidad": 2},
+    {**COMUN, "tipo": "card.shown", "destino": "0123456789ab", "avisos": 0},
 ]
 INVALIDOS = [
+    {**COMUN, "tipo": "tests.run", "resultado": "pasa", "alcance": "total", "comando": "pytest"},
+    {**COMUN, "tipo": "tests.run", "resultado": "ok", "alcance": "total"},
+    {**COMUN, "tipo": "tests.run", "resultado": "pasa"},
+    {**COMUN, "tipo": "lesson.shown", "cantidad": 1, "huella": "0123abcd"},
+    {**COMUN, "tipo": "card.shown", "destino": "0123456789ab", "avisos": 1, "archivos": "src/x.py"},
     {**COMUN, "tipo": "comun"},
     {**COMUN, "tipo": "inventado"},
     {**COMUN, "tipo": "tool.invoked"},

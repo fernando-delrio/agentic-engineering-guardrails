@@ -46,7 +46,10 @@ const huellaDe = (anotacion) => {
 
 const visible = (huella) => huella.slice(0, LARGO_VISIBLE)
 
-const fraseDe = (anotacion) => anotacion.primer_error.replace(INVISIBLES, ' ').slice(0, MAX_CARACTERES_DE_LA_FRASE)
+// Un texto de fuera sale en una sola línea, sin caracteres invisibles y con un largo máximo.
+const enUnaLinea = (texto, maximo) => String(texto).replace(INVISIBLES, ' ').slice(0, maximo)
+
+const fraseDe = (anotacion) => enUnaLinea(anotacion.primer_error, MAX_CARACTERES_DE_LA_FRASE)
 
 // Dos líneas iguales en el archivo son la misma lección: cuenta la huella entera, no las líneas.
 const unicasPorHuella = (anotaciones) => [...new Map(anotaciones.map((anotacion) => [huellaDe(anotacion), anotacion])).values()]
@@ -76,6 +79,7 @@ module.exports = {
   RECHAZADA,
   SIN_DECIDIR,
   estadoDe,
+  enUnaLinea,
   fraseDe,
   guardarDecision,
   huellaDe,

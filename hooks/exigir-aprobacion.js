@@ -5,6 +5,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { anotarEvento, carpetaDeEstado, intentarSinEsperar, leerEntrada } = require('./eventos.cjs')
 const { gastar, pedir, visible } = require('./aprobaciones.cjs')
+const { enUnaLinea } = require('./confianza.cjs')
 
 // Cada herramienta llama distinto a su terminal: Claude Code y Codex, Bash o PowerShell; Cursor, Shell;
 // Windsurf (Devin), exec; Gemini CLI, run_shell_command. Nombres tomados de su documentación el 22/12/2026.
@@ -19,6 +20,7 @@ const REGLA_DE_LA_CONFIGURACION = {
 // Vale aunque el proyecto no tenga config.json, porque las lecciones existen sin acciones sensibles.
 // Es un freno para las vías directas, no una frontera: la frontera es el sandbox (docs/EN-DETALLE.md).
 const SE_APRUEBA_SOLO_SIEMPRE = /[\\/]\.claude[\\/]+guardrails[\\/]|guardarDecision|registrarMostradas|\baprobar\s+[0-9a-f]{8}\b/i
+const MAX_CARACTERES_DE_COMO_DESHACER = 120
 // Las aprobaciones de acciones solo existen en un proyecto con reglas.
 const SE_APRUEBA_SOLO_CON_REGLAS = /aprobaciones[\\/]|\.aprobada\.json/i
 
@@ -29,8 +31,9 @@ const leerReglas = (entrada) => {
   if (!fs.existsSync(ruta)) return []
   const propias = JSON.parse(fs.readFileSync(ruta, 'utf8')).acciones_sensibles ?? []
   if (!propias.length) return []
-  return [...propias, REGLA_DE_LA_CONFIGURACION].map(({ nombre, patron, herramienta = TERMINALES }) => ({
+  return [...propias, REGLA_DE_LA_CONFIGURACION].map(({ nombre, patron, herramienta = TERMINALES, como_deshacer: comoDeshacer }) => ({
     nombre,
+    comoDeshacer,
     patron: new RegExp(patron, 'i'),
     herramienta: new RegExp(`^(${herramienta})$`),
   }))
@@ -60,13 +63,18 @@ const bloquearSinRemedio = (entrada, regla, motivo) => {
   denegar(motivo, `guardrails: ${motivo}`)
 }
 
+const lineaDeComoDeshacer = ({ comoDeshacer }) => {
+  if (!comoDeshacer) return ''
+  return `\nCómo se deshace: ${enUnaLinea(comoDeshacer, MAX_CARACTERES_DE_COMO_DESHACER)}`
+}
+
 const pedirAprobacion = (entrada, regla) => {
   const { huella, accion } = pedir(entrada, regla.nombre)
   const corta = visible(huella)
   anotarEvento(entrada, 'approval.requested', { huella: corta, regla: regla.nombre })
   denegar(
     `«${regla.nombre}» necesita la aprobación de una persona. No busques otra forma de hacerlo. Explica qué hace y por qué, pide que escriba en el chat «aprobar ${corta}» y espera su respuesta. Después repite exactamente la misma llamada.`,
-    `guardrails: acción «${regla.nombre}» pendiente de tu aprobación\n${accion}\nPara permitirla una sola vez, en los próximos 15 minutos, escribe: aprobar ${corta}\nPara negarla: rechazar ${corta}`,
+    `guardrails: acción «${regla.nombre}» pendiente de tu aprobación\n${accion}${lineaDeComoDeshacer(regla)}\nPara permitirla una sola vez, en los próximos 15 minutos, escribe: aprobar ${corta}\nPara negarla: rechazar ${corta}`,
   )
 }
 

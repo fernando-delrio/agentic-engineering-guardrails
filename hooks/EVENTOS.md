@@ -1,6 +1,6 @@
 # Contrato de eventos, versión 1
 
-Los hooks y `comprobar.py` escriben una línea JSON por evento en `.guardrails/eventos.jsonl`. El formato está en [evento.schema.json](evento.schema.json): un campo que no esté en la lista impide que se escriba el evento.
+Los hooks, `comprobar.py` y `tarjeta.py` escriben una línea JSON por evento en `.guardrails/eventos.jsonl`. El formato está en [evento.schema.json](evento.schema.json): un campo que no esté en la lista impide que se escriba el evento.
 
 | Evento | Cuándo | Campos propios |
 |---|---|---|
@@ -10,6 +10,9 @@ Los hooks y `comprobar.py` escriben una línea JSON por evento en `.guardrails/e
 | `tool.blocked` | Un hook la bloquea sin posibilidad de aprobarla | `herramienta`, `regla` |
 | `approval.requested`, `granted`, `denied`, `used` | Una acción sensible pide, recibe, no recibe o gasta su aprobación | `huella`, `regla` |
 | `check.executed` | `comprobar.py` ejecuta la prueba de un fallo | `fallo_id`, `nivel`, `resultado` |
+| `tests.run` | Un agente ejecuta las pruebas del proyecto | `resultado`, `alcance` |
+| `lesson.shown` | Se le enseñan a la persona lecciones pendientes de aprobar | `cantidad` |
+| `card.shown` | El pre-push enseña la tarjeta antes de subir | `destino` (commit corto), `avisos` |
 | `session.usage` | Termina una respuesta o la sesión. Una línea por modelo, con el total de la sesión hasta ese momento | `modelo`, `mensajes`, `entrada`, `salida`, `cache_escritura`, `cache_lectura` |
 | `session.cost_estimate` | Lo mismo, si Claude Code ya ha guardado su estimación | `usd`, `fuente` |
 

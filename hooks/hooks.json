@@ -1,5 +1,5 @@
 {
-  "description": "Git es de la persona: bloquea git add, commit y push lanzados por cualquier agente. Las acciones sensibles del proyecto necesitan una aprobación ligada a esa acción exacta. Además apunta quién entra, sale o es bloqueado. Al terminar cada respuesta suma los tokens que devolvió el proveedor, sin leer el contenido. Al empezar cada sesión recuerda los errores que la persona anotó en las últimas semanas.",
+  "description": "Git es de la persona: bloquea git add, commit y push lanzados por cualquier agente. Las acciones sensibles del proyecto necesitan una aprobación ligada a esa acción exacta. Además apunta quién entra, sale o es bloqueado. Al terminar cada respuesta suma los tokens que devolvió el proveedor, sin leer el contenido. Apunta si las pruebas que ejecutan los agentes pasaron, sin guardar el comando. Al empezar cada sesión recuerda los errores que la persona anotó en las últimas semanas.",
   "hooks": {
     "PreToolUse": [
       {
@@ -27,6 +27,32 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/registrar-evento.js\"",
+            "timeout": 10,
+            "async": true
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/registrar-pruebas.js\"",
+            "timeout": 10,
+            "async": true
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/registrar-pruebas.js\"",
             "timeout": 10,
             "async": true
           }

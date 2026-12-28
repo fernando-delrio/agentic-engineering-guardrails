@@ -8,10 +8,12 @@ Lo que el [README](../README.md) resume: qué hace cada hook, comando y skill, c
 |---|---|
 | **Hook `bloquear-git`** | Antes de cada comando de Bash o PowerShell, bloquea `git add`, `git commit` y `git push`, los lance el agente principal o un subagente, y le pide que dé los comandos a la persona. Reconoce las opciones globales, `git.exe`, las rutas con espacios y `git stage`. Bloquea también crear un alias que las esconda, pero no ve uno que ya existiera ni una orden dentro de un script: es una barrera contra descuidos, no un sandbox |
 | **Hook `lecciones`** | Al empezar cada sesión, mete como contexto los tres modos de fallo que la persona más ha anotado en los últimos 30 días, cada uno con su última frase. Solo entra lo que la persona aprobó escribiendo `aprobar HUELLA` en el chat; la decisión se guarda fuera del repo y, si alguien cambia la lección, deja de valer. Lo que nadie ha aprobado se le enseña a la persona, nunca al agente. Lo viejo no entra: el contexto es escaso. Sin anotaciones no dice nada. Probado con una sesión real de Claude Code |
+| **Hook `registrar-pruebas`** | Cuando un agente ejecuta las pruebas del proyecto, apunta si pasaron, fallaron o no probaron nada, sin guardar el comando ni la salida. Solo cuenta si las pruebas van las últimas y nada tapa el resultado. Los patrones por defecto cubren pytest, unittest, npm, pnpm, yarn, vitest, jest, go, cargo, dotnet, mvn y gradle; la clave `pruebas` de `.guardrails/config.json` los sustituye |
 | **Hook `exigir-aprobacion`** | Bloquea las acciones de `acciones_sensibles` hasta que la persona aprueba esa llamada concreta. Apagado mientras el proyecto no defina ninguna |
 | **Comando `/guardrails:arranque`** | Al llegar a un ordenador: rama, si hay que hacer `git pull`, lo último que se hizo y el siguiente paso (de `MEMORY.md`, el plan y la spec activa). No cambia nada |
 | **Comando `/guardrails:cierre`** | Antes de irse: pasa las pruebas, actualiza `MEMORY.md` y el plan, resume la sesión con sus tokens y su coste estimado, y da los comandos de commit y push |
-| **Comando `/guardrails:auditar`** | Mide si el arnés sigue al día con **once controles** (documentos base, una sola fuente de reglas, memoria, permisos, pre-push, rutas citadas, mapa de specs, fallos con comprobación, evals, reglas repetidas y resultados de evals) y da un informe. Solo lee y no tiene dependencias. Sale con error si algo falla; los avisos no hacen fallar |
+| **Comando `/guardrails:auditar`** | Mide si el arnés sigue al día con **doce controles** (documentos base, una sola fuente de reglas, memoria, permisos, pre-push, tarjeta antes de subir, rutas citadas, mapa de specs, fallos con comprobación, evals, reglas repetidas y resultados de evals) y da un informe. Solo lee y no tiene dependencias. Sale con error si algo falla; los avisos no hacen fallar |
+| **Comando `/guardrails:tarjeta`** | La tarjeta de antes de subir: qué cambió, qué lo demuestra, qué no está comprobado, si hay trampas para salir en verde, qué rutas de riesgo se tocan (clave `rutas_de_riesgo`) y cuántas veces te ha pedido algo el agente. La misma sale en el `pre-push`. No bloquea |
 | **Comando `/guardrails:comprobar`** | Ejecuta las pruebas que citan los fallos aprendidos y exige que pasen. Con `--romper` reintroduce el fallo (campo `Rompe:`) y exige que la prueba lo detecte: así se sabe que protege, no solo que existe |
 | **Comando `/guardrails:escalera`** | Dice en qué escalón está cada regla de `AGENTS.md`: mecánica (la vigila una prueba, un hook, la CI o un linter), documentada (solo remite a un documento) o prosa. Propone qué reglas subir a una comprobación y cuáles recortar. En desarrollo: es una heurística |
 | **Comando `/guardrails:panel`** | Abre en `127.0.0.1` una página que enseña en vivo qué agentes están dentro, cuáles han salido y qué se ha bloqueado, con una línea de tiempo por agente y una tabla de sesiones con sus tokens y su coste estimado. Arriba, «Lo que aprende»: cada error repetido con su estado (sin leer, anotado, en lección, en medida o aprendido) y las lecciones que entran en la próxima sesión. Lo alimentan los hooks del plugin con un [contrato cerrado](../hooks/EVENTOS.md): quién, qué herramienta y cuándo, nunca el comando. Los tokens son los que devolvió el proveedor y el coste, la estimación de Claude Code. En desarrollo |
@@ -73,6 +75,17 @@ El hook frena las vías directas, pero el agente se ejecuta con tu usuario: con 
 
 - **El sandbox de Bash** (`/sandbox`): según la documentación de Claude Code, los comandos solo pueden escribir en la carpeta del proyecto y en una temporal, no en tu carpeta personal.
 - **Reglas `deny` para las herramientas de archivos**, que no pasan por el sandbox. La plantilla de `settings.json` ya trae `Read(~/.claude/guardrails/**)` y `Edit(~/.claude/guardrails/**)`; la de `Edit` cubre también `Write`.
+
+## Los momentos que importan
+
+La persona participa siempre, en pocos momentos y con lo justo delante. Fuera de ellos, el agente no interrumpe.
+
+| Momento | Qué ve | Quién decide |
+|---|---|---|
+| Antes de empezar | La spec y el plan (flujo SDD) | La persona aprueba |
+| Antes de algo sin vuelta atrás | La acción exacta y cómo se deshace | `aprobar HUELLA` |
+| Al aprender una lección | El texto de la lección | `aprobar HUELLA` |
+| Antes de subir | La tarjeta | La persona: la tarjeta no bloquea |
 
 ## De un fallo real a una comprobación
 

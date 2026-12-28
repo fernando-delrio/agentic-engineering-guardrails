@@ -1,5 +1,20 @@
 # Cambios
 
+## 0.13.0 — 28/12/2026 (en desarrollo)
+
+Los momentos que importan: antes de subir, la persona ve una tarjeta con lo justo para decidir, construida con datos y no con lo que diga el agente. Enseña y no bloquea.
+
+- **La tarjeta** (`scripts/tarjeta.py`, `/guardrails:tarjeta` y el `pre-push` de la plantilla, en todas las ramas): qué cambió, qué lo demuestra, qué no está comprobado, qué riesgo tiene y cuántas veces te ha pedido algo el agente desde la última subida.
+- **Registro de pruebas** (`hooks/registrar-pruebas.js`): apunta que un agente ha ejecutado las pruebas y cómo salieron, sin guardar el comando ni la salida. Solo cuando el resultado no puede estar tapado: `pytest | tail`, `pytest || true`, `echo pytest`, algo lanzado de fondo o `pytest --version` no cuentan, y una ejecución con cero pruebas se apunta como «no probó nada».
+- **Trampas para salir en verde:** la tarjeta avisa si el cambio quita o salta pruebas, quita comprobaciones, cambia una exacta por una laxa, sube un margen, silencia el lint, desactiva una barrera, se traga un error, deja un hueco o hace que el código se comporte distinto en las pruebas. El catálogo viene de [gstack](https://github.com/garrytan/gstack) (MIT).
+- **Cómo se deshace:** una regla de `acciones_sensibles` puede llevar `como_deshacer`, y la petición de aprobación lo enseña.
+- **Auditor:** control nuevo, «Tarjeta antes de subir», que avisa si falta `.githooks/tarjeta.py` o es de otra versión.
+- **Eventos nuevos:** `tests.run`, `lesson.shown` y `card.shown`, ninguno con rutas ni textos.
+- **Comprobado en una sesión real** (Claude Code 2.1.358, Bash y PowerShell): un comando que falla llega como `PostToolUseFailure` con `Exit code N`, y `unittest` sin pruebas sale con 5.
+- **Revisión de seguridad antes de publicar.** Encontró formas de que la tarjeta pusiera un ✓ sin motivo (cambios sin commitear, otro commit, un lint que mencionaba `vitest`, una parte de las pruebas contada como todas), de que la configuración de git escondiera una trampa y de que un nombre de archivo pintara líneas falsas; y que la plantilla del `pre-push`, ya desde antes, no comprobaba `main` si la referencia local llevaba espacios. Corregidas, cada una con su prueba.
+- **Hasta dónde llega:** la tarjeta mira fechas y registros (un archivo movido con su fecha antigua se le escapa), no juzga si las pruebas cubren el cambio. Solo ve las pruebas que lanza un agente con el plugin y las comprobaciones del `pre-push`, no las que ejecutes a mano. Las trampas se buscan por patrones: habrá falsas alarmas y cosas que se escapen.
+- **Ideas y su origen:** rutas de riesgo y avisos con nivel, de [ai-engineering-from-scratch](https://github.com/rohitg00/ai-engineering-from-scratch) (MIT). No se copia código de ninguna de las dos fuentes.
+
 ## 0.12.0 — 28/12/2026 (en desarrollo)
 
 Las lecciones las aprueba una persona. Hasta ahora, cualquier línea de `.guardrails/anotaciones.jsonl` entraba como contexto en la sesión siguiente. Ese archivo se versiona: lo podía escribir quien clonara o contribuyera al repo, o el propio agente, y así colar instrucciones en las sesiones de todo el equipo.

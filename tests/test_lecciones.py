@@ -109,6 +109,31 @@ class PruebasDelHookDeLecciones(ConProyectoYCasa):
         self.assertLess(len(self.contexto()), 1000)
 
 
+class PruebasDeLoQueSeApuntaAlEnsenar(ConProyectoYCasa):
+    def enseñadas(self):
+        ruta = self.raiz / ".guardrails" / "eventos.jsonl"
+        if not ruta.exists():
+            return []
+        eventos = map(json.loads, ruta.read_text(encoding="utf-8").splitlines())
+        return [evento for evento in eventos if evento["tipo"] == "lesson.shown"]
+
+    def test_apunta_cuantas_pendientes_ha_enseñado_sin_decir_cuales(self):
+        lista = [anotacion("edita-a-ciegas", "Editó sin leer."), anotacion("usa-una-ruta-que-no-existe", "Ruta inventada.")]
+        self.escribir([json.dumps(una, ensure_ascii=False) for una in lista])
+
+        self.ejecutar()
+
+        self.assertEqual([evento["cantidad"] for evento in self.enseñadas()], [2])
+        self.assertNotIn(anotaciones.huella_de(lista[0])[:8], json.dumps(self.enseñadas()))
+
+    def test_sin_pendientes_no_apunta_nada(self):
+        self.escribir_aprobadas([anotacion("edita-a-ciegas", "Editó sin leer.")])
+
+        self.ejecutar()
+
+        self.assertEqual(self.enseñadas(), [])
+
+
 class PruebasDeLaHuellaDeLasLecciones(ConProyectoYCasa):
     def test_la_huella_de_python_es_la_misma_que_la_del_hook(self):
         self.escribir_aprobadas([anotacion("edita-a-ciegas", "Editó «rutas.py» sin abrirlo; año\tñandú \"x\"")])

@@ -48,6 +48,23 @@ class PruebasDelAuditor(unittest.TestCase):
         controles = auditar.auditar(self.raiz)
         self.assertEqual([c.nombre for c in controles if c.estado == auditar.FALLO], [])
 
+    def test_un_pre_push_sin_la_tarjeta_da_aviso(self):
+        _repositorio_sano(self.raiz)
+
+        self.assertEqual(_estado(auditar.auditar(self.raiz), "Tarjeta antes de subir"), auditar.AVISO)
+
+    def test_la_tarjeta_copiada_tiene_que_ser_de_la_version_del_plugin(self):
+        _repositorio_sano(self.raiz)
+        _escribir(self.raiz, ".githooks/tarjeta.py", 'VERSION = "0.0.1"\n')
+        self.assertEqual(_estado(auditar.auditar(self.raiz), "Tarjeta antes de subir"), auditar.AVISO)
+
+        del_plugin = (RUTA_DEL_AUDITOR.parent / "tarjeta.py").read_text(encoding="utf-8")
+        _escribir(self.raiz, ".githooks/tarjeta.py", del_plugin)
+        self.assertEqual(_estado(auditar.auditar(self.raiz), "Tarjeta antes de subir"), auditar.OK)
+
+    def test_sin_pre_push_la_tarjeta_no_aplica(self):
+        self.assertEqual(_estado(auditar.auditar(self.raiz), "Tarjeta antes de subir"), auditar.NO_APLICA)
+
     def test_sin_permisos_de_git_falla(self):
         _repositorio_sano(self.raiz)
         _escribir(self.raiz, ".claude/settings.json", '{"permissions": {"deny": []}}')

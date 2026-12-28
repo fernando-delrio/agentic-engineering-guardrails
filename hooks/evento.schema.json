@@ -40,6 +40,15 @@
       "$ref": "#/$defs/check.executed"
     },
     {
+      "$ref": "#/$defs/tests.run"
+    },
+    {
+      "$ref": "#/$defs/lesson.shown"
+    },
+    {
+      "$ref": "#/$defs/card.shown"
+    },
+    {
       "$ref": "#/$defs/session.usage"
     },
     {
@@ -345,6 +354,81 @@
             "pasa",
             "falla"
           ]
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "tests.run": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/comun"
+        }
+      ],
+      "required": [
+        "resultado",
+        "alcance"
+      ],
+      "properties": {
+        "tipo": {
+          "const": "tests.run"
+        },
+        "resultado": {
+          "type": "string",
+          "enum": [
+            "pasa",
+            "falla",
+            "sin_pruebas"
+          ]
+        },
+        "alcance": {
+          "type": "string",
+          "enum": [
+            "total",
+            "parcial"
+          ]
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "lesson.shown": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/comun"
+        }
+      ],
+      "required": [
+        "cantidad"
+      ],
+      "properties": {
+        "tipo": {
+          "const": "lesson.shown"
+        },
+        "cantidad": {
+          "type": "integer"
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "card.shown": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/comun"
+        }
+      ],
+      "required": [
+        "destino",
+        "avisos"
+      ],
+      "properties": {
+        "tipo": {
+          "const": "card.shown"
+        },
+        "destino": {
+          "type": "string",
+          "maxLength": 12
+        },
+        "avisos": {
+          "type": "integer"
         }
       },
       "unevaluatedProperties": false

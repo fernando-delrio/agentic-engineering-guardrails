@@ -2,7 +2,7 @@
 // Solo los modos de los últimos días y como mucho tres: el contexto es escaso y lo viejo es ruido.
 // Va en frases de hechos, no en órdenes, como pide la documentación de hooks de Claude Code.
 // Lo que nadie ha aprobado se enseña a la persona (systemMessage), nunca al agente.
-const { leerEntrada } = require('./eventos.cjs')
+const { anotarEvento, leerEntrada } = require('./eventos.cjs')
 const confianza = require('./confianza.cjs')
 
 const { APROBADA, SIN_DECIDIR, estadoDe, fraseDe, huellaDe, visible } = confianza
@@ -52,13 +52,20 @@ const avisoDe = (pendientes) => {
   return { systemMessage: [cabecera, ...lineas, ...lineasDeLasQueFaltan(pendientes)].join('\n') }
 }
 
+// La tarjeta de antes de subir cuenta cuántas veces se le ha pedido algo a la persona.
+const apuntarEnsenadas = (entrada, ensenadas) => {
+  confianza.registrarMostradas(entrada?.session_id, ensenadas.map(huellaDe))
+  if (!ensenadas.length) return
+  anotarEvento(entrada, 'lesson.shown', { cantidad: ensenadas.length })
+}
+
 const recordar = async () => {
   const entrada = await leerEntrada()
   const decisiones = confianza.leerDecisiones()
   const recientes = confianza.unicasPorHuella(confianza.leerAnotaciones(entrada).filter(esReciente))
   const porEstado = Object.groupBy(recientes, (anotacion) => estadoDe(decisiones, anotacion))
   const pendientes = porEstado[SIN_DECIDIR] ?? []
-  confianza.registrarMostradas(entrada?.session_id, pendientes.slice(0, MAX_PENDIENTES_A_LA_VISTA).map(huellaDe))
+  apuntarEnsenadas(entrada, pendientes.slice(0, MAX_PENDIENTES_A_LA_VISTA))
   const salida = { ...avisoDe(pendientes), ...contextoDe(porEstado[APROBADA] ?? []) }
   if (!Object.keys(salida).length) return
   process.stdout.write(JSON.stringify(salida))
