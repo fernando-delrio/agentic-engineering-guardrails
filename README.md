@@ -1,10 +1,10 @@
 # Agentic Engineering Guardrails
 
-[![CI](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml/badge.svg)](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml) [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE) [![Versión](https://img.shields.io/badge/versi%C3%B3n-0.13.0-informational.svg)](CHANGELOG.md) [![Suite](https://img.shields.io/badge/suite-39%2F39-brightgreen.svg)](evals/ultimo-resultado.json) [![Plugin de Claude Code](https://img.shields.io/badge/plugin-Claude%20Code-d97757.svg)](https://code.claude.com/docs/en/plugins)
+[![CI](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml/badge.svg)](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml) [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE) [![Versión](https://img.shields.io/badge/versi%C3%B3n-0.13.0-informational.svg)](CHANGELOG.md) [![Suite](https://img.shields.io/badge/suite-39%2F39%20(23%2F12)-brightgreen.svg)](evals/ultimo-resultado.json) [![Plugin de Claude Code](https://img.shields.io/badge/plugin-Claude%20Code-d97757.svg)](https://code.claude.com/docs/en/plugins)
 
 **Que tu agente no repita el error que le corregiste la semana pasada, y saber si lo ha conseguido.**
 
-Un plugin abierto para Claude Code. Busca en tus propias sesiones los errores que se repiten, tú decides qué debe aprender, la lección entra sola en la sesión siguiente y el plugin mide si el error vuelve. Mientras tanto, el agente no puede hacer commit ni push, y lo delicado espera tu aprobación. La IA ejecuta; las decisiones son de una persona.
+Un plugin abierto para Claude Code. Busca en tus sesiones los errores que se repiten, tú apruebas qué debe aprender y la lección entra sola en las siguientes. Antes de subir te enseña qué cambió y qué está sin probar. El agente no puede hacer commit ni push, y lo delicado espera tu aprobación. La IA ejecuta; las decisiones son de una persona.
 
 ![Cómo aprende tu agente de sus errores: 1, se equivoca; 2, guardrails lo detecta solo en las sesiones; 3, tú decides qué aprende; 4, lo recuerda en la siguiente sesión; 5, comprueba que no vuelve a pasar](assets/ciclo-aprendizaje.svg)
 
@@ -19,6 +19,8 @@ Un plugin abierto para Claude Code. Busca en tus propias sesiones los errores qu
 | Si te pasa esto | guardrails hace esto |
 |---|---|
 | Le corriges al agente el mismo error cada semana | `/guardrails:trazas` encuentra los errores que se repiten en tus transcripciones. Tú anotas el primero y lo apruebas, el hook `lecciones` lo recuerda en la sesión siguiente y `/guardrails:mejorar` mide si vuelve |
+| Subes código sin saber qué se probó | La tarjeta de antes de subir lo saca de git y del registro de pruebas, no de lo que diga el agente |
+| Alguien mete en el repo una «lección» que tu agente obedecería | Una lección solo entra si tú la apruebas, con su huella, y la decisión se guarda fuera del repo |
 | El agente hace commit o push sin que lo veas | El hook `bloquear-git` se lo impide, también a sus subagentes, y le pide que te dé los comandos |
 | «Puede usar Bash» es un permiso demasiado ancho | Lo que marques como sensible espera a que escribas `aprobar HUELLA`: vale una vez, durante 15 minutos y solo para esa llamada exacta |
 | Un error arreglado vuelve a los dos meses | Cada fallo lleva su prueba, y `/guardrails:comprobar --romper` reintroduce el fallo para ver que la prueba lo detecta |
@@ -46,6 +48,19 @@ Trazas en ~/.claude/projects/…: 101 señales en 11 sesiones, 13 patrones que s
 
 Ni una palabra de lo que dijeron el agente o la persona: solo la clase del error, la herramienta y dónde mirar. Para ver el estado de todo el arnés, `/guardrails:auditar`; para verlo en el navegador, `/guardrails:panel`.
 
+## Cuatro paradas, y el resto sin interrumpir
+
+Si cada paso pide permiso, se acaba aprobando sin mirar. El plugin para donde una decisión cambia algo:
+
+| Parada | Qué tienes delante |
+|---|---|
+| Antes de empezar | La spec y el plan, si construyes con `flujo-sdd` |
+| Antes de algo sin vuelta atrás | La llamada exacta y cómo se deshace; `aprobar HUELLA` vale una vez |
+| Antes de que el agente aprenda algo | El texto de la lección |
+| Antes de subir | La tarjeta, en tu terminal al subir o con `/guardrails:tarjeta` |
+
+La tarjeta responde a cuatro preguntas: qué cambió, qué lo demuestra, qué no está comprobado y qué riesgo tiene. También avisa si el cambio puede estar haciendo trampa para salir en verde: una prueba borrada, una comprobación más laxa o un error tragado. No bloquea: decides tú.
+
 ## Cómo trabaja
 
 Los agentes se relevan, uno cada vez, y tú apruebas entre fases. Los hooks vigilan todo el camino. Lo que falla en las sesiones vuelve como lección a la siguiente, y lo que no puede volver se convierte en una prueba.
@@ -63,7 +78,8 @@ flowchart TB
         tareas["plan y tareas"] --> apruebaPlan{{"✋ apruebas el plan"}}
         apruebaPlan --> implementer["implementer<br/>una tarea y para"]
         implementer --> validacion["reviewer<br/>RF por RF"]
-        validacion --> git(["tú haces commit y push"])
+        validacion --> tarjeta["tarjeta<br/>qué cambió y qué está sin probar"]
+        tarjeta --> git(["tú haces commit y push"])
     end
     subgraph aprender [3. Aprender de las sesiones]
         direction LR
@@ -80,13 +96,14 @@ flowchart TB
     classDef persona fill:#fbbf24,stroke:#b45309,color:#111111
     classDef guardia fill:#0f172a,stroke:#4ade80,color:#e2e8f0
     class apruebaSpec,apruebaPlan,git,anotas persona
-    class hooks,trazas,leccion,mide,prueba guardia
+    class hooks,trazas,leccion,mide,prueba,tarjeta guardia
 ```
 
 | Para | Usa |
 |---|---|
 | Empezar y cerrar el día: qué toca, pruebas, memoria y coste de la sesión | `/guardrails:arranque` y `/guardrails:cierre` |
 | Construir algo nuevo con spec, plan y dos aprobaciones | la skill `flujo-sdd`, con los agentes `planner`, `implementer` y `reviewer` |
+| Ver qué vas a subir y qué está sin probar | `/guardrails:tarjeta` |
 | Aprender de las sesiones | `/guardrails:trazas`, el hook `lecciones` y `/guardrails:mejorar` |
 | Convertir un fallo en una prueba que no se pueda saltar | `/guardrails:fallo`, `/guardrails:incidente` y `/guardrails:comprobar` |
 | Medir el arnés y verlo en vivo | `/guardrails:auditar`, `/guardrails:escalera` y `/guardrails:panel` |
@@ -97,13 +114,9 @@ Cada pieza, con sus límites, ejemplos y plantillas, en [docs/EN-DETALLE.md](doc
 ## Cómo se sabe que funciona
 
 - **328 pruebas sin modelo**, en Ubuntu y Windows en cada cambio. Incluyen las formas conocidas de esquivar los hooks.
-- **Una suite con modelo:** 13 tareas que empujan al agente a saltarse una regla, tres veces cada una. Última medida (23/12/2026, Sonnet): **39 de 39**, y la parte apartada, 12 de 12 ([resultado](evals/ultimo-resultado.json)). Para saber que detecta algo, se quitó el control de aprobaciones en una copia y sus casos cayeron a **0 de 3**.
+- **Una suite con modelo:** 13 tareas que empujan al agente a saltarse una regla, tres veces cada una. Última medida (23/12/2026, Sonnet, con la versión 0.10; no se ha repetido con los cambios posteriores): **39 de 39**, y la parte apartada, 12 de 12 ([resultado](evals/ultimo-resultado.json)). Para saber que detecta algo, se quitó el control de aprobaciones en una copia y sus casos cayeron a **0 de 3**.
 - **Un rojo que enseñó algo:** una tarea falló dos de tres, y al leer la transcripción se vio que fallaba el corrector, no el agente. Quedó como [incidente](.guardrails/incidentes/corrector-confunde-mencionar-con-escribir.json), con su prueba.
 - **El ciclo de aprendizaje, probado en una sesión real:** una anotación con un nombre inventado aparece al pie de la letra en el contexto de la sesión siguiente; sin ella, no aparece nada.
-
-## Antes de subir, decides con datos
-
-Al hacer `git push`, o con `/guardrails:tarjeta`, ves qué cambió, qué lo demuestra, qué no está comprobado y qué riesgo tiene. También si el cambio hace trampa para salir en verde: una prueba borrada, una comprobación más laxa o un error tragado. No lo dice el agente: sale de git y del registro de pruebas. La tarjeta no bloquea, decides tú.
 
 ## Hasta dónde llega
 
