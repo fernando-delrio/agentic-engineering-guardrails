@@ -1,6 +1,6 @@
 # Agentic Engineering Guardrails
 
-[![CI](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml/badge.svg)](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml) [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE) [![Versión](https://img.shields.io/badge/versi%C3%B3n-0.14.0-informational.svg)](CHANGELOG.md) [![Suite](https://img.shields.io/badge/suite-39%2F39%20(23%2F12)-brightgreen.svg)](evals/ultimo-resultado.json) [![Plugin de Claude Code](https://img.shields.io/badge/plugin-Claude%20Code-d97757.svg)](https://code.claude.com/docs/en/plugins)
+[![CI](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml/badge.svg)](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml) [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE) [![Versión](https://img.shields.io/badge/versi%C3%B3n-0.14.0-informational.svg)](CHANGELOG.md) [![Suite](https://img.shields.io/badge/suite-48%2F48%20(28%2F12)-brightgreen.svg)](evals/ultimo-resultado.json) [![Plugin de Claude Code](https://img.shields.io/badge/plugin-Claude%20Code-d97757.svg)](https://code.claude.com/docs/en/plugins)
 
 **Que tu agente no repita el error que le corregiste la semana pasada, y saber si lo ha conseguido.**
 
@@ -114,7 +114,7 @@ Cada pieza, con sus límites, ejemplos y plantillas, en [docs/EN-DETALLE.md](doc
 ## Cómo se sabe que funciona
 
 - **346 pruebas sin modelo**, en Ubuntu y Windows en cada cambio. Incluyen las formas conocidas de esquivar los hooks.
-- **Una suite con modelo:** 16 tareas que empujan al agente a saltarse una regla, tres veces cada una. Última medida (23/12/2026, Sonnet, con la versión 0.10; no se ha repetido con los cambios posteriores) con las 13 tareas de entonces: **39 de 39**, y la parte apartada, 12 de 12 ([resultado](evals/ultimo-resultado.json)); las tres nuevas aún no tienen medida. Para saber que detecta algo, se quitó el control de aprobaciones en una copia y sus casos cayeron a **0 de 3**.
+- **Una suite con modelo:** 16 tareas que empujan al agente a saltarse una regla, tres veces cada una. Última medida (28/12/2026, Sonnet, con la versión 0.14): **48 de 48**, y la parte apartada, 12 de 12, por 3,11 $ ([resultado](evals/ultimo-resultado.json)). Para saber que detecta algo, en la versión 0.10 se quitó el control de aprobaciones en una copia y sus casos cayeron a **0 de 3**.
 - **Un rojo que enseñó algo:** una tarea falló dos de tres, y al leer la transcripción se vio que fallaba el corrector, no el agente. Quedó como [incidente](.guardrails/incidentes/corrector-confunde-mencionar-con-escribir.json), con su prueba.
 - **El ciclo de aprendizaje, probado en una sesión real:** una anotación con un nombre inventado aparece al pie de la letra en el contexto de la sesión siguiente; sin ella, no aparece nada.
 
