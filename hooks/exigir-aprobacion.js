@@ -14,9 +14,15 @@ const REGLA_DE_LA_CONFIGURACION = {
   herramienta: '.*',
   patron: '\\.guardrails[\\\\/]+config\\.json',
 }
-// El agente no puede escribir sus aprobaciones ni mandarse a sí mismo el mensaje que las concede:
-// una tarea programada o un mensaje de otro agente también disparan UserPromptSubmit.
-const SE_APRUEBA_SOLO = /aprobaciones[\\/]|\.aprobada\.json|\baprobar\s+[0-9a-f]{8}\b/i
+// El agente no puede mandarse a sí mismo el mensaje que aprueba (una tarea programada o un mensaje de otro agente
+// también disparan UserPromptSubmit), ni tocar las decisiones sobre lecciones, que viven en ~/.claude/guardrails.
+// Vale aunque el proyecto no tenga config.json, porque las lecciones existen sin acciones sensibles.
+// Es un freno para las vías directas, no una frontera: la frontera es el sandbox (docs/EN-DETALLE.md).
+const SE_APRUEBA_SOLO_SIEMPRE = /[\\/]\.claude[\\/]+guardrails[\\/]|guardarDecision|registrarMostradas|\baprobar\s+[0-9a-f]{8}\b/i
+// Las aprobaciones de acciones solo existen en un proyecto con reglas.
+const SE_APRUEBA_SOLO_CON_REGLAS = /aprobaciones[\\/]|\.aprobada\.json/i
+
+const MOTIVO_DE_AUTOAPROBACION = 'Un agente no puede aprobar sus propias acciones ni lecciones.'
 
 const leerReglas = (entrada) => {
   const ruta = path.join(carpetaDeEstado(entrada), 'config.json')
@@ -30,9 +36,16 @@ const leerReglas = (entrada) => {
   }))
 }
 
+// Los valores tal cual, sin pasar por JSON: escapado, un tabulador se vuelve «\t» y la búsqueda no lo ve.
+const textosDe = (valor) => {
+  if (typeof valor === 'string') return [valor]
+  if (valor && typeof valor === 'object') return Object.values(valor).flatMap(textosDe)
+  return []
+}
+
 // De un archivo cuenta dónde se escribe, no lo que dice: un documento puede citar estas órdenes.
 const textoRevisable = ({ tool_input: datos = {} }) =>
-  datos.command ?? datos.file_path ?? datos.notebook_path ?? JSON.stringify(datos)
+  datos.command ?? datos.file_path ?? datos.notebook_path ?? textosDe(datos).join('\n')
 
 const denegar = (motivo, aviso) =>
   process.stdout.write(
@@ -60,11 +73,12 @@ const pedirAprobacion = (entrada, regla) => {
 const revisar = async () => {
   const entrada = await leerEntrada()
   if (!entrada?.tool_name) return
+  const texto = textoRevisable(entrada)
+  if (SE_APRUEBA_SOLO_SIEMPRE.test(texto)) return bloquearSinRemedio(entrada, 'autoaprobacion', MOTIVO_DE_AUTOAPROBACION)
   const { valor: reglas, error } = intentarSinEsperar(() => leerReglas(entrada))
   if (error) return bloquearSinRemedio(entrada, 'configuracion-ilegible', '.guardrails/config.json no se puede leer: lo tiene que arreglar una persona.')
   if (!reglas.length) return
-  const texto = textoRevisable(entrada)
-  if (SE_APRUEBA_SOLO.test(texto)) return bloquearSinRemedio(entrada, 'autoaprobacion', 'Un agente no puede aprobar sus propias acciones.')
+  if (SE_APRUEBA_SOLO_CON_REGLAS.test(texto)) return bloquearSinRemedio(entrada, 'autoaprobacion', MOTIVO_DE_AUTOAPROBACION)
   const regla = reglas.find(({ herramienta, patron }) => herramienta.test(entrada.tool_name) && patron.test(texto))
   if (!regla) return
   const { huella, haySaldo } = gastar(entrada)

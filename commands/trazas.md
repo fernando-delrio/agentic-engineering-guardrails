@@ -22,6 +22,8 @@ Un fallo que nadie apunta no se convierte en prueba. Este comando busca en las t
    Para elegir el modo, `anotaciones.py --modos` lista los 14 de MAST y los que ya se han usado en el proyecto. Si ninguno encaja, vale un modo propio: el script avisa de que es nuevo, para no tener dos nombres para lo mismo.
 
    Solo se puede anotar una línea que de verdad sea una señal de las trazas, y cada una una vez. Sin opciones, `anotaciones.py` cuenta los modos de fallo de más a menos y dice qué patrones no ha leído nadie. Husain y Shankar piden unas 30 trazas leídas para empezar y seguir hasta que no salgan modos nuevos. No anotes tú con un nombre que nadie te ha dado.
+
+   Una anotación no llega al agente hasta que la persona la aprueba: el script da su huella y ella escribe en el chat `aprobar HUELLA` (o `rechazar HUELLA`). Si esa lección no se le ha enseñado en la sesión, la primera orden le enseña el texto y la segunda decide. Al empezar cada sesión se le recuerdan las que esperan decisión. Tú no puedes aprobarlas ni escribir esa orden por ella.
 4. **Propón el destino de cada patrón** que sí lo sea:
    - del arnés (un hook o un permiso que choca, una instrucción que lleva a intentarlo): `/guardrails:incidente`;
    - de método (editar sin leer, parámetros mal puestos) o de entorno (rutas, órdenes, herramientas que faltan): una línea en `AGENTS.md`, o mejor una comprobación. Se lleva con `/guardrails:mejorar`, que ya recibe estos patrones como señal `traza`;

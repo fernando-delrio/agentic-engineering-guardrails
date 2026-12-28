@@ -11,6 +11,7 @@ transcripciones. Solo biblioteca estándar.
 """
 
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -32,6 +33,9 @@ MILISEGUNDOS_POR_DIA = 24 * 60 * 60 * MILISEGUNDOS
 DIAS_DE_VIGENCIA = 30
 MAX_LECCIONES = 3
 HECHO, NO_HECHO = 0, 1
+CAMPOS_DE_LA_HUELLA = ("ts", "clave", "referencia", "modo", "primer_error", "persona")
+LARGO_VISIBLE = 8
+APROBADA, RECHAZADA, SIN_DECIDIR = "aprobada", "rechazada", "sin-decidir"
 
 # Taxonomía MAST (Cemri y otros, arXiv 2503.13657): 14 modos en 3 categorías, con acuerdo alto entre personas.
 # Se ofrecen para empezar; un modo propio sigue valiendo, como pide la codificación abierta.
@@ -64,11 +68,56 @@ class Respuesta(NamedTuple):
     mensaje: str
 
 
+# El archivo se versiona y lo puede escribir cualquiera: solo cuenta lo que tiene forma de anotación, y un modo
+# falso no llega ni a los listados, que también lee el agente. La misma regla que esAnotacion en hooks/confianza.cjs.
+def _es_anotacion(dato):
+    if not isinstance(dato, dict) or not isinstance(dato.get("ts"), (int, float)):
+        return False
+    modo = dato.get("modo")
+    return isinstance(modo, str) and not error_del_modo(modo) and isinstance(dato.get("primer_error"), str)
+
+
 def leer_anotaciones(raiz):
     ruta = raiz / ANOTACIONES
     if not ruta.exists():
         return []
-    return [json.loads(linea) for linea in ruta.read_text(encoding="utf-8").splitlines() if linea.strip()]
+    lineas = [json.loads(linea) for linea in ruta.read_text(encoding="utf-8").splitlines() if linea.strip()]
+    return [dato for dato in lineas if _es_anotacion(dato)]
+
+
+# El mismo cálculo que huellaDe en hooks/confianza.cjs: JSON compacto de los campos, en UTF-8, con SHA-256.
+def huella_de(anotacion):
+    campos = [anotacion.get(campo) for campo in CAMPOS_DE_LA_HUELLA]
+    texto = json.dumps(campos, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(texto.encode("utf-8")).hexdigest()
+
+
+# Solo se leen: las decide la persona en el chat (hooks/aprobar.js) y viven fuera del repo, para que ni quien
+# clone el repo ni el agente puedan aprobar una lección. Por eso este script no tiene una orden para aprobar.
+def ruta_de_decisiones():
+    return Path.home() / ".claude" / "guardrails" / "lecciones-decididas.jsonl"
+
+
+def _leer_decision(linea):
+    try:
+        decision = json.loads(linea)
+    except ValueError:
+        return None
+    if not isinstance(decision, dict) or decision.get("decision") not in (APROBADA, RECHAZADA):
+        return None
+    return decision
+
+
+def leer_decisiones():
+    ruta = ruta_de_decisiones()
+    if not ruta.exists():
+        return {}
+    decisiones = filter(None, map(_leer_decision, ruta.read_text(encoding="utf-8").splitlines()))
+    return {decision["huella"]: decision["decision"] for decision in decisiones if isinstance(decision.get("huella"), str)}
+
+
+def estado_de(decisiones, anotacion):
+    return decisiones.get(huella_de(anotacion), SIN_DECIDIR)
 
 
 def _guardar(raiz, anotacion):
@@ -113,9 +162,11 @@ def anotar(raiz, anotacion):
     senal = next((s for s in trazas.leer_senales(raiz) if s.referencia == anotacion["referencia"]), None)
     if not senal:
         return Respuesta(NO_HECHO, f"{anotacion['referencia']} no es ninguna señal de las trazas de este proyecto.")
-    _guardar(raiz, {"ts": int(time.time() * MILISEGUNDOS), "clave": trazas.clave_de(senal), **anotacion})
+    nueva = {"ts": int(time.time() * MILISEGUNDOS), "clave": trazas.clave_de(senal), **anotacion}
+    _guardar(raiz, nueva)
     aviso = _aviso_del_modo(anotacion["modo"], {anotada["modo"] for anotada in previas})
-    return Respuesta(HECHO, f"Anotada {anotacion['referencia']} como «{anotacion['modo']}».{aviso}")
+    como_aprobar = f" Para que el agente la vea desde la próxima sesión, escribe en el chat: aprobar {huella_de(nueva)[:LARGO_VISIBLE]} (te enseñará el texto; la misma orden otra vez lo confirma)."
+    return Respuesta(HECHO, f"Anotada {anotacion['referencia']} como «{anotacion['modo']}».{aviso}{como_aprobar}")
 
 
 def contar_modos(raiz):
@@ -148,10 +199,16 @@ def _anotadas_del_modo(anotadas, modo):
     return [anotada for anotada in anotadas if anotada["modo"] == modo]
 
 
+def _recientes_con_estado(raiz, estado):
+    limite = time.time() * MILISEGUNDOS - DIAS_DE_VIGENCIA * MILISEGUNDOS_POR_DIA
+    decisiones = leer_decisiones()
+    recientes = [anotada for anotada in leer_anotaciones(raiz) if anotada["ts"] >= limite]
+    return [anotada for anotada in recientes if estado_de(decisiones, anotada) == estado]
+
+
 # La misma regla que hooks/lecciones.js, para enseñarlas en el panel: una prueba comprueba que coinciden.
 def lecciones_vigentes(raiz):
-    limite = time.time() * MILISEGUNDOS - DIAS_DE_VIGENCIA * MILISEGUNDOS_POR_DIA
-    recientes = [anotada for anotada in leer_anotaciones(raiz) if anotada["ts"] >= limite]
+    recientes = _recientes_con_estado(raiz, APROBADA)
     modos = dict.fromkeys(anotada["modo"] for anotada in recientes)
     lecciones = [_leccion(modo, _anotadas_del_modo(recientes, modo)) for modo in modos]
     return sorted(lecciones, key=lambda leccion: -leccion["veces"])[:MAX_LECCIONES]

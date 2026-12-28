@@ -1,32 +1,24 @@
-// Hook SessionStart: lo que la persona anotó al leer las trazas entra como contexto en la sesión siguiente.
+// Hook SessionStart: lo que la persona anotó al leer las trazas, y luego aprobó, entra como contexto en la sesión siguiente.
 // Solo los modos de los últimos días y como mucho tres: el contexto es escaso y lo viejo es ruido.
 // Va en frases de hechos, no en órdenes, como pide la documentación de hooks de Claude Code.
-const fs = require('node:fs')
-const path = require('node:path')
-const { carpetaDeEstado, intentarSinEsperar, leerEntrada } = require('./eventos.cjs')
+// Lo que nadie ha aprobado se enseña a la persona (systemMessage), nunca al agente.
+const { leerEntrada } = require('./eventos.cjs')
+const confianza = require('./confianza.cjs')
 
-const ARCHIVO_DE_ANOTACIONES = 'anotaciones.jsonl'
+const { APROBADA, SIN_DECIDIR, estadoDe, fraseDe, huellaDe, visible } = confianza
+
 const DIAS_DE_VIGENCIA = 30
 const MILISEGUNDOS_POR_DIA = 24 * 60 * 60 * 1000
 const MAX_LECCIONES = 3
-const MAX_CARACTERES_DE_LA_FRASE = 200
+const MAX_PENDIENTES_A_LA_VISTA = 5
 const PALABRA_DE_VECES = { 1: 'vez' }
-
-const esAnotacion = (dato) =>
-  Number.isFinite(dato?.ts) && typeof dato.modo === 'string' && typeof dato.primer_error === 'string'
-
-const leerAnotaciones = (entrada) => {
-  const ruta = path.join(carpetaDeEstado(entrada), ARCHIVO_DE_ANOTACIONES)
-  if (!fs.existsSync(ruta)) return []
-  const lineas = fs.readFileSync(ruta, 'utf8').split('\n').filter((linea) => linea.trim())
-  return lineas.map((linea) => intentarSinEsperar(() => JSON.parse(linea)).valor).filter(esAnotacion)
-}
+const PALABRA_DE_LECCIONES = { 1: 'lección anotada espera' }
 
 const esReciente = ({ ts }) => Date.now() - ts <= DIAS_DE_VIGENCIA * MILISEGUNDOS_POR_DIA
 
 const resumirModo = ([modo, anotaciones]) => {
   const ultima = anotaciones.toSorted((una, otra) => otra.ts - una.ts)[0]
-  return { modo, veces: anotaciones.length, frase: ultima.primer_error.slice(0, MAX_CARACTERES_DE_LA_FRASE) }
+  return { modo, veces: anotaciones.length, frase: fraseDe(ultima) }
 }
 
 const redactar = (lecciones) =>
@@ -35,13 +27,40 @@ const redactar = (lecciones) =>
     ...lecciones.map(({ modo, veces, frase }) => `- ${modo}, ${veces} ${PALABRA_DE_VECES[veces] ?? 'veces'}. La última: «${frase}»`),
   ].join('\n')
 
+const contextoDe = (aprobadas) => {
+  const porModo = Object.entries(Object.groupBy(aprobadas, ({ modo }) => modo))
+  const lecciones = porModo.map(resumirModo).toSorted((una, otra) => otra.veces - una.veces).slice(0, MAX_LECCIONES)
+  if (!lecciones.length) return {}
+  return { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: redactar(lecciones) } }
+}
+
+const lineaPendiente = (anotacion) => {
+  const huella = visible(huellaDe(anotacion))
+  return `- ${anotacion.modo}: «${fraseDe(anotacion)}»\n  Para que el agente la vea: aprobar ${huella} · Para descartarla: rechazar ${huella}`
+}
+
+const lineasDeLasQueFaltan = (pendientes) => {
+  const faltan = pendientes.length - MAX_PENDIENTES_A_LA_VISTA
+  if (faltan <= 0) return []
+  return [`- y ${faltan} más: saldrán cuando decidas estas.`]
+}
+
+const avisoDe = (pendientes) => {
+  if (!pendientes.length) return {}
+  const cabecera = `guardrails: ${pendientes.length} ${PALABRA_DE_LECCIONES[pendientes.length] ?? 'lecciones anotadas esperan'} tu decisión; el agente no las ve hasta que las apruebes:`
+  const lineas = pendientes.slice(0, MAX_PENDIENTES_A_LA_VISTA).map(lineaPendiente)
+  return { systemMessage: [cabecera, ...lineas, ...lineasDeLasQueFaltan(pendientes)].join('\n') }
+}
+
 const recordar = async () => {
   const entrada = await leerEntrada()
-  const recientes = leerAnotaciones(entrada).filter(esReciente)
-  const porModo = Object.entries(Object.groupBy(recientes, ({ modo }) => modo))
-  const lecciones = porModo.map(resumirModo).toSorted((una, otra) => otra.veces - una.veces).slice(0, MAX_LECCIONES)
-  if (!lecciones.length) return
-  const salida = { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: redactar(lecciones) } }
+  const decisiones = confianza.leerDecisiones()
+  const recientes = confianza.unicasPorHuella(confianza.leerAnotaciones(entrada).filter(esReciente))
+  const porEstado = Object.groupBy(recientes, (anotacion) => estadoDe(decisiones, anotacion))
+  const pendientes = porEstado[SIN_DECIDIR] ?? []
+  confianza.registrarMostradas(entrada?.session_id, pendientes.slice(0, MAX_PENDIENTES_A_LA_VISTA).map(huellaDe))
+  const salida = { ...avisoDe(pendientes), ...contextoDe(porEstado[APROBADA] ?? []) }
+  if (!Object.keys(salida).length) return
   process.stdout.write(JSON.stringify(salida))
 }
 

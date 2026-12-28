@@ -1,5 +1,19 @@
 # Cambios
 
+## 0.12.0 — 28/12/2026 (en desarrollo)
+
+Las lecciones las aprueba una persona. Hasta ahora, cualquier línea de `.guardrails/anotaciones.jsonl` entraba como contexto en la sesión siguiente. Ese archivo se versiona: lo podía escribir quien clonara o contribuyera al repo, o el propio agente, y así colar instrucciones en las sesiones de todo el equipo.
+
+- **Lecciones con huella** (`hooks/confianza.cjs`). Cada anotación tiene una huella SHA-256 de todos sus campos. El hook `lecciones` solo mete en el contexto las que la persona aprobó. Si alguien cambia una lección aprobada, cambia su huella y deja de valer.
+- **Se aprueba lo que se ha visto.** La persona escribe en el chat `aprobar HUELLA` o `rechazar HUELLA`, igual que con las acciones sensibles. Solo vale la huella entera de una lección que se le ha enseñado en esa sesión. Si aún no la ha visto, la primera orden le enseña el texto y la segunda decide. Así nadie puede cambiar la lección por otra con las mismas ocho primeras letras mientras la persona la lee.
+- **La decisión vive fuera del repo**, en `~/.claude/guardrails/lecciones-decididas.jsonl`. Vale la última decisión, así que se puede cambiar de opinión. `anotaciones.py` dice la huella al anotar, pero no tiene ninguna orden para aprobar: el agente también puede ejecutar ese script.
+- **Lo que nadie ha aprobado lo ve la persona, no el agente.** Al empezar la sesión, las lecciones pendientes le salen como aviso (`systemMessage`), cinco como mucho y en una línea cada una. Saltos de línea, caracteres de control e invisibles se quitan, para que una lección no pueda inventarse líneas del aviso. Un modo que no sea una etiqueta corta en kebab-case no cuenta, ni en el hook ni en los listados de `anotaciones.py`, que también lee el agente. Una línea copiada cuenta una vez.
+- **Corregido, el guardia contra la autoaprobación solo actuaba con `config.json`.** Sin ese archivo, el agente podía programarse una tarea o mandarse un mensaje con «aprobar HUELLA». Ahora actúa siempre para eso y para `~/.claude/guardrails/`. Lee los valores tal cual: escapado como JSON, un tabulador entre «aprobar» y la huella se colaba. Las rutas `aprobaciones/` siguen vigiladas solo en proyectos con reglas, para no bloquear un proyecto que tenga una carpeta con ese nombre.
+- **Cambia el comportamiento:** las anotaciones que ya tenías no entran hasta que las apruebes una vez. Al abrir la próxima sesión verás su huella. El agente tampoco puede leer ni buscar dentro de `~/.claude/guardrails/`.
+- **Límite, dicho claro:** el agente se ejecuta con tu usuario, así que el hook es un freno para las vías directas, no una frontera. Un script con la ruta troceada o con comodines, o una sesión de Claude anidada, podría aprobar una lección. La frontera de verdad es el sandbox de Claude Code impidiendo escribir en `~/.claude/guardrails/`, como explica `docs/EN-DETALLE.md`. Lo que sí queda cerrado es el ataque que motivó el cambio: clonar o recibir un repo con lecciones preparadas.
+- **Revisado antes de publicar:** una revisión de seguridad encontró las vías de arriba (aprobar sin pasar por el chat, cambiar la lección antes de aprobarla, engañar con el aviso, el tabulador y el bloqueo de carpetas propias). Cada una tiene su prueba, vista en rojo antes del arreglo.
+- **Pruebas:** 27 del hook y la decisión, entre ellas una que comprueba que Python y Node calculan la misma huella con tildes, comillas y tabuladores. Once roturas hechas a propósito, todas detectadas.
+
 ## 0.11.0 — 24/12/2026 (en desarrollo)
 
 El hook `bloquear-git` distingue entre citar una orden de Git y ejecutarla. El fallo no se buscó: salió en las cinco primeras anotaciones de trazas en un proyecto real, con el ciclo de aprendizaje de la 0.10.0.

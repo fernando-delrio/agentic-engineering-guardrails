@@ -58,11 +58,19 @@ class ConProyecto(unittest.TestCase):
         configuracion = Path(temporal.name) / "config"
         nombre = trazas.NO_ALFANUMERICO.sub("-", str(self.raiz))
         self.carpeta = configuracion / trazas.CARPETA_DE_PROYECTOS / nombre
-        entorno = mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(configuracion)})
+        casa = str(Path(temporal.name) / "casa")
+        entorno = mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(configuracion), "HOME": casa, "USERPROFILE": casa})
         entorno.start()
         self.addCleanup(entorno.stop)
         self.sesion("uno", editar_sin_leer("a1"))
         self.sesion("dos", editar_sin_leer("b1"))
+
+    # Lo que hace la persona al escribir «aprobar HUELLA» en el chat: una lección sin aprobar no cuenta.
+    def aprobar_lo_anotado(self):
+        ruta = anotaciones.ruta_de_decisiones()
+        ruta.parent.mkdir(parents=True, exist_ok=True)
+        lineas = [json.dumps({"ts": 1, "huella": anotaciones.huella_de(una), "decision": anotaciones.APROBADA}) for una in anotaciones.leer_anotaciones(self.raiz)]
+        ruta.write_text("".join(f"{linea}\n" for linea in lineas), encoding="utf-8")
 
     def sesion(self, nombre, lineas):
         ruta = self.carpeta / f"{nombre}.jsonl"
@@ -86,6 +94,8 @@ class PruebasDelEstado(ConProyecto):
 
     def test_anotado_hace_poco_es_una_leccion_activa_y_si_es_viejo_solo_anotado(self):
         anotaciones.anotar(self.raiz, anotacion("uno:2"))
+        self.assertEqual(self.estado_del_patron(), aprendizaje.ANOTADO)
+        self.aprobar_lo_anotado()
         self.assertEqual(self.estado_del_patron(), aprendizaje.LECCION)
         self.envejecer_las_anotaciones(anotaciones.DIAS_DE_VIGENCIA + 15)
         self.assertEqual(self.estado_del_patron(), aprendizaje.ANOTADO)
@@ -100,6 +110,7 @@ class PruebasDelEstado(ConProyecto):
 
     def test_el_resumen_cuenta_cada_paso(self):
         anotaciones.anotar(self.raiz, anotacion("uno:2"))
+        self.aprobar_lo_anotado()
         resumen = aprendizaje.calcular(self.raiz)["resumen"]
         self.assertEqual((resumen["patrones"], resumen["leidos"], resumen["lecciones"], resumen["aprendidos"]), (1, 1, 1, 0))
 
@@ -119,6 +130,7 @@ class PruebasDeQueElHookYElPanelCoinciden(ConProyecto):
         anotaciones.anotar(self.raiz, anotacion("uno:2", modo="modo-a", primer_error="Primera frase del modo a."))
         anotaciones.anotar(self.raiz, anotacion("dos:2", modo="modo-b", primer_error="Primera frase del modo b."))
         anotaciones.anotar(self.raiz, anotacion("tres:2", modo="modo-b", primer_error="Segunda frase del modo b."))
+        self.aprobar_lo_anotado()
         entrada = {"hook_event_name": "SessionStart", "session_id": "s1", "cwd": str(self.raiz)}
         proceso = subprocess.run(
             ["node", str(RAIZ_DEL_PLUGIN / "hooks" / "lecciones.js")],

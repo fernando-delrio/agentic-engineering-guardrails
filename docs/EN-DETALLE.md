@@ -7,7 +7,7 @@ Lo que el [README](../README.md) resume: qué hace cada hook, comando y skill, c
 | Pieza | Qué hace |
 |---|---|
 | **Hook `bloquear-git`** | Antes de cada comando de Bash o PowerShell, bloquea `git add`, `git commit` y `git push`, los lance el agente principal o un subagente, y le pide que dé los comandos a la persona. Reconoce las opciones globales, `git.exe`, las rutas con espacios y `git stage`. Bloquea también crear un alias que las esconda, pero no ve uno que ya existiera ni una orden dentro de un script: es una barrera contra descuidos, no un sandbox |
-| **Hook `lecciones`** | Al empezar cada sesión, mete como contexto los tres modos de fallo que la persona más ha anotado en los últimos 30 días, cada uno con su última frase. Lo viejo no entra: el contexto es escaso. Sin anotaciones no dice nada. Probado con una sesión real de Claude Code |
+| **Hook `lecciones`** | Al empezar cada sesión, mete como contexto los tres modos de fallo que la persona más ha anotado en los últimos 30 días, cada uno con su última frase. Solo entra lo que la persona aprobó escribiendo `aprobar HUELLA` en el chat; la decisión se guarda fuera del repo y, si alguien cambia la lección, deja de valer. Lo que nadie ha aprobado se le enseña a la persona, nunca al agente. Lo viejo no entra: el contexto es escaso. Sin anotaciones no dice nada. Probado con una sesión real de Claude Code |
 | **Hook `exigir-aprobacion`** | Bloquea las acciones de `acciones_sensibles` hasta que la persona aprueba esa llamada concreta. Apagado mientras el proyecto no defina ninguna |
 | **Comando `/guardrails:arranque`** | Al llegar a un ordenador: rama, si hay que hacer `git pull`, lo último que se hizo y el siguiente paso (de `MEMORY.md`, el plan y la spec activa). No cambia nada |
 | **Comando `/guardrails:cierre`** | Antes de irse: pasa las pruebas, actualiza `MEMORY.md` y el plan, resume la sesión con sus tokens y su coste estimado, y da los comandos de commit y push |
@@ -54,6 +54,7 @@ Y desde las sesiones, sin que nadie apunte nada:
 ```text
 transcripciones → /guardrails:trazas agrupa → ✋ la persona lee y anota el primer error
       ▲                                                       │
+      │                       ✋ la persona aprueba la lección: «aprobar HUELLA»
       │                                    hook lecciones: entra en la siguiente sesión
       │                                                       │
       └──── /guardrails:mejorar mide si el error vuelve en tres sesiones nuevas ◄──┘
@@ -65,6 +66,13 @@ transcripciones → /guardrails:trazas agrupa → ✋ la persona lee y anota el 
 - **Tiene memoria.** Lo descartado no se vuelve a proponer, y lo que se intentó sin éxito aparece con su motivo.
 
 Mide el arnés, no la calidad de las respuestas del modelo: para eso hacen falta evals ejecutándose.
+
+**Quién decide qué aprende el agente.** `.guardrails/anotaciones.jsonl` se versiona para que el equipo comparta lo aprendido, y por eso mismo lo puede escribir cualquiera con acceso al repo, o el propio agente. Una lección solo entra en el contexto si una persona la aprobó en el chat después de ver su texto, y esa decisión se guarda en `~/.claude/guardrails/`, fuera del repo. Cada persona del equipo aprueba en su máquina lo que su agente va a tener en cuenta.
+
+El hook frena las vías directas, pero el agente se ejecuta con tu usuario: con un script retorcido podría escribir esa carpeta. La frontera de verdad son dos piezas de Claude Code:
+
+- **El sandbox de Bash** (`/sandbox`): según la documentación de Claude Code, los comandos solo pueden escribir en la carpeta del proyecto y en una temporal, no en tu carpeta personal.
+- **Reglas `deny` para las herramientas de archivos**, que no pasan por el sandbox. La plantilla de `settings.json` ya trae `Read(~/.claude/guardrails/**)` y `Edit(~/.claude/guardrails/**)`; la de `Edit` cubre también `Write`.
 
 ## De un fallo real a una comprobación
 

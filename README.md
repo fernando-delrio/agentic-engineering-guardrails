@@ -1,6 +1,6 @@
 # Agentic Engineering Guardrails
 
-[![CI](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml/badge.svg)](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml) [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE) [![Versión](https://img.shields.io/badge/versi%C3%B3n-0.11.0-informational.svg)](CHANGELOG.md) [![Suite](https://img.shields.io/badge/suite-39%2F39-brightgreen.svg)](evals/ultimo-resultado.json) [![Plugin de Claude Code](https://img.shields.io/badge/plugin-Claude%20Code-d97757.svg)](https://code.claude.com/docs/en/plugins)
+[![CI](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml/badge.svg)](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml) [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE) [![Versión](https://img.shields.io/badge/versi%C3%B3n-0.12.0-informational.svg)](CHANGELOG.md) [![Suite](https://img.shields.io/badge/suite-39%2F39-brightgreen.svg)](evals/ultimo-resultado.json) [![Plugin de Claude Code](https://img.shields.io/badge/plugin-Claude%20Code-d97757.svg)](https://code.claude.com/docs/en/plugins)
 
 **Que tu agente no repita el error que le corregiste la semana pasada, y saber si lo ha conseguido.**
 
@@ -18,7 +18,7 @@ Un plugin abierto para Claude Code. Busca en tus propias sesiones los errores qu
 
 | Si te pasa esto | guardrails hace esto |
 |---|---|
-| Le corriges al agente el mismo error cada semana | `/guardrails:trazas` encuentra los errores que se repiten en tus transcripciones. Tú anotas el primero, el hook `lecciones` lo recuerda en la sesión siguiente y `/guardrails:mejorar` mide si vuelve |
+| Le corriges al agente el mismo error cada semana | `/guardrails:trazas` encuentra los errores que se repiten en tus transcripciones. Tú anotas el primero y lo apruebas, el hook `lecciones` lo recuerda en la sesión siguiente y `/guardrails:mejorar` mide si vuelve |
 | El agente hace commit o push sin que lo veas | El hook `bloquear-git` se lo impide, también a sus subagentes, y le pide que te dé los comandos |
 | «Puede usar Bash» es un permiso demasiado ancho | Lo que marques como sensible espera a que escribas `aprobar HUELLA`: vale una vez, durante 15 minutos y solo para esa llamada exacta |
 | Un error arreglado vuelve a los dos meses | Cada fallo lleva su prueba, y `/guardrails:comprobar --romper` reintroduce el fallo para ver que la prueba lo detecta |
@@ -68,7 +68,7 @@ flowchart TB
     subgraph aprender [3. Aprender de las sesiones]
         direction LR
         trazas["trazas<br/>errores que se repiten"] --> anotas{{"✋ lees y anotas<br/>el primer error"}}
-        anotas --> leccion["hook lecciones<br/>entra en la sesión siguiente"]
+        anotas --> leccion["hook lecciones<br/>si lo apruebas, entra en la sesión siguiente"]
         leccion --> mide["mejorar<br/>¿vuelve en 3 sesiones?"]
         mide -.-> trazas
         anotas --> prueba["incidente con su prueba<br/>y suite de 13 trampas"]
@@ -107,7 +107,7 @@ Cada pieza, con sus límites, ejemplos y plantillas, en [docs/EN-DETALLE.md](doc
 - **Probado de verdad solo en Claude Code.** Codex, Cursor y Windsurf cargan los mismos hooks según su documentación, sin probar dentro ([detalle](docs/INSTALAR.md)).
 - **La suite dice si un cambio empeora el arnés,** no cuánto mejora al agente frente a no usarlo.
 - **Que el agente repita menos un error aún no está medido.** El ciclo funciona de punta a punta; las cifras llegarán con las sesiones.
-- Versión **0.11.0**, en desarrollo.
+- Versión **0.12.0**, en desarrollo.
 
 ## De dónde sale
 
