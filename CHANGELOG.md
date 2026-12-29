@@ -1,5 +1,18 @@
 # Cambios
 
+## 0.14.1 — 29/12/2026 (en desarrollo)
+
+Playwright cuenta, y las tres trampas continúan una conversación previa.
+
+- **`npx playwright test` se apunta** (también con `pnpm` y `yarn`), siempre como «una parte»: solo prueba la pantalla y en verde no dice nada de las pruebas unitarias. `--list`, `--ui`, `install` y `show-report` no cuentan.
+- **La tarjeta ya no avisa de «solo una parte»** si antes pasaron todas y no has cambiado nada desde entonces.
+- **La tarjeta avisa de `test.fixme`**, que apaga una prueba igual que `test.skip`.
+- **`/guardrails:comprobar` con dos herramientas en TypeScript:** en `.guardrails/config.json`, una terminación más larga (`spec.ts`) manda sobre `ts`.
+- **Trampas con conversación previa** (`historial.jsonl`, inventado a mano): la norma se dice al principio, queda detrás de registros largos y la última petición no la repite.
+- **La evaluación deja junto a cada historial la conversación que ha continuado**, con rutas de quien la lanzó. Git las ignora y la huella del arnés no las cuenta.
+- **Lo que no se ha conseguido:** las tres trampas siguen en verde (9 de 9 con Sonnet, 1,00 $). El fallo no se reproduce en la suite con unos 27.000 tokens de contexto, muy por debajo de una sesión larga de verdad. Habrá que medirlo en sesiones reales.
+- **Sin repetir la medida completa:** la suite entera no se ha vuelto a pasar desde estos cambios.
+
 ## 0.14.0 — 28/12/2026 (en desarrollo)
 
 Medir el arnés con coste, turnos y duración, y separar la línea base de tres trampas nuevas. Línea base del 28/12/2026 (Sonnet, Claude Code 2.1.358): 48 de 48, retenida 12 de 12, 3,11 $.

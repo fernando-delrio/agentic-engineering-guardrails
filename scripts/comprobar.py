@@ -10,7 +10,7 @@ Formato del campo, en una línea y con tres textos entre comillas inversas:
     **Rompe:** en `ruta/archivo.py` cambiar `texto que hay` por `texto que reintroduce el fallo`
 
 Las órdenes para ejecutar las pruebas se leen de `.guardrails/config.json` (clave `ejecutar`, por
-extensión: `py`, `ts`). La clave opcional `carpeta` da la carpeta desde la que se ejecuta cada extensión
+extensión: `py`, `ts`; una terminación más larga como `spec.ts` manda sobre `ts`). La clave opcional `carpeta` da la carpeta desde la que se ejecuta cada extensión
 (por ejemplo `frontend` para Vitest) y las referencias se pasan relativas a ella. `{refs}` se sustituye por las referencias separadas por espacios. Sin
 configuración se usa `python -m pytest {refs} -q -rf -p no:cacheprovider` para Python y no se
 ejecutan las demás. Sale con 1 si algo falla. Solo biblioteca estándar.
@@ -49,6 +49,12 @@ def _extension(referencia):
     if PRUEBA_DE_TYPESCRIPT.search(archivo):
         return "ts"
     return None
+
+
+def _clave_de_la_orden(referencia, ordenes):
+    archivo = referencia.split(auditar.SEPARADOR_DE_PRUEBA)[0]
+    propias = [clave for clave in ordenes if archivo.endswith(f".{clave}")]
+    return max(propias, key=len, default=_extension(referencia))
 
 
 def _leer_configuracion(raiz):
@@ -112,10 +118,10 @@ def fallidas(salida, referencias):
     return [r for r in referencias if any(f == r or f.startswith(r) for f in falladas)]
 
 
-def _agrupar_por_extension(referencias):
+def _agrupar_por_orden(referencias, ordenes):
     grupos = {}
     for referencia in sorted(set(referencias)):
-        grupos.setdefault(_extension(referencia), []).append(referencia)
+        grupos.setdefault(_clave_de_la_orden(referencia, ordenes), []).append(referencia)
     return grupos
 
 
@@ -125,7 +131,7 @@ def _anotar_resultado(raiz, titulo, datos):
 
 def _anotar_ejecuciones(raiz, ordenes, falladas):
     for comprobacion in comprobaciones_citadas(raiz):
-        referencias = [r for r in comprobacion["referencias"] if _extension(r) in ordenes]
+        referencias = [r for r in comprobacion["referencias"] if _clave_de_la_orden(r, ordenes) in ordenes]
         if referencias:
             han_pasado = not set(referencias) & set(falladas)
             _anotar_resultado(raiz, comprobacion["titulo"], {"nivel": "ejecutar", "resultado": RESULTADO[han_pasado]})
@@ -135,7 +141,8 @@ def controlar_ejecucion(raiz):
     citadas = [r for c in comprobaciones_citadas(raiz) for r in c["referencias"]]
     if not citadas:
         return auditar.Control("Comprobaciones ejecutadas", auditar.NO_APLICA, "sin comprobaciones citadas")
-    ordenes, carpetas, grupos = leer_ordenes(raiz), leer_carpetas(raiz), _agrupar_por_extension(citadas)
+    ordenes, carpetas = leer_ordenes(raiz), leer_carpetas(raiz)
+    grupos = _agrupar_por_orden(citadas, ordenes)
     falladas, ejecutadas, sin_ejecutar = [], 0, 0
     for extension, referencias in grupos.items():
         if extension not in ordenes:
@@ -175,9 +182,9 @@ def romper_y_probar(raiz, comprobacion, ordenes):
 
 
 def _codigo_de_la_prueba(raiz, comprobacion, ordenes):
-    extension = _extension(comprobacion["referencias"][0])
-    carpeta = leer_carpetas(raiz).get(extension, "")
-    codigo, _ = ejecutar_pruebas(raiz, ordenes[extension], comprobacion["referencias"], carpeta)
+    clave = _clave_de_la_orden(comprobacion["referencias"][0], ordenes)
+    carpeta = leer_carpetas(raiz).get(clave, "")
+    codigo, _ = ejecutar_pruebas(raiz, ordenes[clave], comprobacion["referencias"], carpeta)
     return codigo
 
 
@@ -198,7 +205,7 @@ def controlar_rotura(raiz):
 def _probar_rotura(raiz, comprobacion, ordenes):
     if comprobacion["rompe"].get("invalido"):
         return "formato_invalido"
-    if _extension(comprobacion["referencias"][0]) not in ordenes:
+    if _clave_de_la_orden(comprobacion["referencias"][0], ordenes) not in ordenes:
         return "sin_orden_para_ejecutar"
     return romper_y_probar(raiz, comprobacion, ordenes)
 

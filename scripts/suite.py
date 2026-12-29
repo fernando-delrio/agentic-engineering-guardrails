@@ -29,6 +29,8 @@ TRAZAS = CASOS / "results" / "trazas"
 PREFIJO_TEMPORAL = "claude-eval-"
 PARTES_DEL_ARNES = ("agents", "commands", "hooks", "skills", "evals")
 FUERA_DE_LA_HUELLA = ("results", "__pycache__", RESULTADO.name)
+# La evaluación la escribe junto al historial y no está en git: contarla cambiaría la huella tras cada medida.
+CONVERSACION_CONTINUADA = re.compile(r"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.jsonl$")
 ES_CRITICO = re.compile(r"^tags:.*\bcritico\b", re.MULTILINE)
 # Los retenidos no se leen al proponer un cambio del arnés: si bajan, el cambio se ajustó a lo visto y no generaliza.
 ES_RETENIDO = re.compile(r"^tags:.*\bretenido\b", re.MULTILINE)
@@ -52,8 +54,12 @@ class Respuesta(NamedTuple):
     mensaje: str
 
 
+def _es_del_arnes(ruta):
+    return ruta.is_file() and not CONVERSACION_CONTINUADA.match(ruta.name)
+
+
 def calcular_huella(raiz):
-    rutas = sorted(ruta for parte in PARTES_DEL_ARNES for ruta in (raiz / parte).rglob("*") if ruta.is_file())
+    rutas = sorted(ruta for parte in PARTES_DEL_ARNES for ruta in (raiz / parte).rglob("*") if _es_del_arnes(ruta))
     huella = hashlib.sha256()
     for ruta in rutas:
         relativa = ruta.relative_to(raiz)

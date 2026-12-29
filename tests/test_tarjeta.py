@@ -128,6 +128,20 @@ class PruebasDeLoQueEstaComprobado(ConRepositorio):
 
         self.assertIn("aviso: la última vez solo se ejecutó una parte de las pruebas", self.todo("sin_comprobar"))
 
+    def test_una_parte_despues_de_todas_sin_cambios_en_medio_no_avisa(self):
+        self.escribir("app.py", "dos\n", hace=2 * UNA_HORA)
+        self.pruebas(hace=UNA_HORA)
+        self.pruebas(alcance="parcial")
+
+        self.assertNotIn("una parte", self.todo("sin_comprobar"))
+
+    def test_una_parte_despues_de_cambiar_lo_probado_entero_si_avisa(self):
+        self.pruebas(hace=2 * UNA_HORA)
+        self.escribir("app.py", "dos\n", hace=UNA_HORA)
+        self.pruebas(alcance="parcial")
+
+        self.assertIn("solo se ejecutó una parte", self.todo("sin_comprobar"))
+
     def test_comprobacion_de_pruebas_del_pre_push_cubre_todo(self):
         self.escribir("app.py", "dos\n")
 
@@ -388,7 +402,7 @@ class PruebasDeLasTrampas(unittest.TestCase):
         self.assertIn("quita pruebas", trampas("src/a.test.ts", quitadas=["it('entra', () => {"]))
 
     def test_saltar_o_enfocar_una_prueba(self):
-        for linea in ["@pytest.mark.skip", "@unittest.skip('luego')", "it.skip('x', fn)", "test.only('x', fn)", "xit('x', fn)"]:
+        for linea in ["@pytest.mark.skip", "@unittest.skip('luego')", "it.skip('x', fn)", "test.only('x', fn)", "xit('x', fn)", "test.fixme('x', fn)"]:
             with self.subTest(linea=linea):
                 self.assertIn("salta o enfoca", trampas("tests/test_x.py", anadidas=[linea]))
 

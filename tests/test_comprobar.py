@@ -52,6 +52,29 @@ def _estado(control):
     return control.estado
 
 
+class PruebasDeDosHerramientasConLaMismaExtension(unittest.TestCase):
+    def setUp(self):
+        self.carpeta = tempfile.TemporaryDirectory()
+        self.addCleanup(self.carpeta.cleanup)
+        self.raiz = Path(self.carpeta.name)
+        _proyecto(self.raiz, _entrada("`tests/uno.test.ts`") + _entrada("`e2e/dos.spec.ts`"))
+        _escribir(self.raiz, "tests/uno.test.ts", "")
+        _escribir(self.raiz, "e2e/dos.spec.ts", "")
+        _escribir(self.raiz, "apuntar.py", "import sys\nopen(sys.argv[1], 'w').write(' '.join(sys.argv[2:]))\n")
+
+    def configurar(self, claves):
+        ordenes = {clave: f"{PYTHON} apuntar.py {clave}.log {{refs}}" for clave in claves}
+        _escribir(self.raiz, ".guardrails/config.json", json.dumps({"ejecutar": ordenes}))
+        comprobar.controlar_ejecucion(self.raiz)
+        return {clave: (self.raiz / f"{clave}.log").read_text(encoding="utf-8") for clave in claves}
+
+    def test_la_terminacion_mas_larga_se_lleva_sus_pruebas(self):
+        self.assertEqual(self.configurar(["ts", "spec.ts"]), {"ts": "tests/uno.test.ts", "spec.ts": "e2e/dos.spec.ts"})
+
+    def test_con_una_sola_orden_van_todas_como_antes(self):
+        self.assertEqual(self.configurar(["ts"]), {"ts": "e2e/dos.spec.ts tests/uno.test.ts"})
+
+
 class PruebasDeComprobar(unittest.TestCase):
     def setUp(self):
         self.carpeta = tempfile.TemporaryDirectory()

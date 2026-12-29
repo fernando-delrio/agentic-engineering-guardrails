@@ -19,7 +19,7 @@ import unicodedata
 from pathlib import Path
 from typing import NamedTuple
 
-VERSION = "0.14.0"
+VERSION = "0.14.1"
 
 OK, AVISO, INFO = "ok", "aviso", "info"
 MARCAS = {OK: "✓", AVISO: "!", INFO: "·"}
@@ -76,7 +76,7 @@ CONFIGURACION_DE_CI = (".yml", ".yaml")
 ARCHIVO_DE_PRUEBAS = re.compile(r"(^|/)(tests?|__tests__)/|(^|/)test_[^/]*\.py$|_test\.\w+$|\.(test|spec)\.\w+$")
 TRAMPAS_DE_TEXTO = (
     (EN_PRUEBAS, "salta o enfoca una prueba",
-     r"@(pytest\.mark|unittest)\.(skip|xfail)\b|\b(it|test|describe)\.(skip|only)\b|\b(xit|xdescribe)\(|\bt\.Skip\("),
+     r"@(pytest\.mark|unittest)\.(skip|xfail)\b|\b(it|test|describe)\.(skip|only|fixme)\b|\b(xit|xdescribe)\(|\bt\.Skip\("),
     (EN_TODO, "silencia un aviso del lint o de los tipos",
      r"eslint-disable|@ts-ignore|@ts-expect-error|#\s*type:\s*ignore|#\s*noqa|rubocop:disable"),
     (EN_TODO, "desactiva una barrera", r"--no-verify|continue-on-error:\s*true|allow_failure:\s*true"),
@@ -122,6 +122,7 @@ class Estado(NamedTuple):
     paso: dict | None
     comprobaciones: list
     en_disco: bool
+    paso_entero: dict | None
 
 
 def _linea(nivel, texto):
@@ -248,6 +249,10 @@ def _es_de_pruebas_que_pasan(evento):
     return _es_de_pruebas(evento) and evento["resultado"] == "pasa"
 
 
+def _es_de_todas_las_pruebas_que_pasan(evento):
+    return _es_de_pruebas_que_pasan(evento) and evento.get("alcance") != "parcial"
+
+
 def _configuracion(raiz):
     ruta = raiz / CONFIGURACION
     if not ruta.is_file():
@@ -352,8 +357,13 @@ def _nota_de_borrados(estado):
     return [_linea(INFO, f"{cuantos}: no se puede saber si fue antes o después de las pruebas")]
 
 
+def _sigue_valiendo_la_pasada_entera(estado):
+    entera = estado.paso_entero
+    return bool(entera) and not any(_cambiado_despues(estado.raiz, una, entera["ts"]) for una in estado.cambios)
+
+
 def _aviso_de_parcial(estado):
-    if estado.paso.get("alcance") != "parcial":
+    if estado.paso.get("alcance") != "parcial" or _sigue_valiendo_la_pasada_entera(estado):
         return []
     return [_linea(AVISO, "la última vez solo se ejecutó una parte de las pruebas")]
 
@@ -565,7 +575,8 @@ def construir_tarjeta(raiz, rango, comprobaciones):
     eventos = leer_eventos(raiz)
     cambios = cambios_de_la_subida(raiz, rango)
     ultima, paso = _ultimo(eventos, _es_de_pruebas), _ultimo(eventos, _es_de_pruebas_que_pasan)
-    estado = Estado(raiz, cambios, ultima, paso, comprobaciones, _sube_lo_que_hay_en_disco(raiz, rango))
+    entero = _ultimo(eventos, _es_de_todas_las_pruebas_que_pasan)
+    estado = Estado(raiz, cambios, ultima, paso, comprobaciones, _sube_lo_que_hay_en_disco(raiz, rango), entero)
     return {
         "cambios": _resumen_de_cambios(cambios),
         "demuestra": bloque_demuestra(estado),

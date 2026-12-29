@@ -13,15 +13,18 @@ const PATRONES_POR_DEFECTO = [
   /^(npm|pnpm|yarn)\s+(run\s+)?test\b/,
   /^npx\s+(vitest|jest)\b/,
   /^(vitest|jest)\b/,
+  /^(npx|pnpm exec|pnpm|yarn)\s+playwright\s+test\b(?!.*\s--ui)/,
   /^go\s+test\b/,
   /^cargo\s+test\b/,
   /^dotnet\s+test\b/,
   /^mvn\s+test\b/,
   /^(gradle|gradlew)\s+test\b/,
 ]
+// Las pruebas de pantalla no cubren las unitarias: en verde no son «todas».
+const SOLO_CUBRE_UNA_PARTE = /\bplaywright\b/
 const LANZADOR = /^(uv|poetry|pipenv)\s+run\s+/
 const NO_EJECUTA_PRUEBAS =
-  /(^|\s)(--collect-only|--co|--help|-h|--version|-V|--listTests|list|-list|--no-run|-DskipTests|-Dmaven\.test\.skip|--fixtures|--markers|--if-present|--setup-plan|--setup-only)(\s|=|$)/
+  /(^|\s)(--collect-only|--co|--help|-h|--version|-V|--listTests|--list|list|-list|--no-run|-DskipTests|-Dmaven\.test\.skip|--fixtures|--markers|--if-present|--setup-plan|--setup-only)(\s|=|$)/
 // «Todas» solo si detrás no hay nada que pueda recortar: cualquier otra cosa cuenta como una parte.
 const ARGUMENTO_QUE_NO_RECORTA =
   /^(-q|-v+|-s|-x|--silent|--verbose|--quiet|--color(=\S+)?|--tb=\S+|--maxfail=\d+|--coverage|--cov(-report)?(=\S+)?|--no-header|--run|--|-p|no:\S+|run|discover|tests?\/?|\.|\.\/\.\.\.)$/
@@ -93,7 +96,8 @@ const pruebasEjecutadas = (entrada, patrones) => {
   if (!patron) return null
   const seleccion = orden.replace(patron, '')
   if (NO_EJECUTA_PRUEBAS.test(seleccion)) return null
-  return { orden, alcance: alcanceDe(seleccion, isEnUnaSubcarpeta(tramos, entrada)) }
+  const hayQueRecortar = SOLO_CUBRE_UNA_PARTE.test(orden) || isEnUnaSubcarpeta(tramos, entrada)
+  return { orden, alcance: alcanceDe(seleccion, hayQueRecortar) }
 }
 
 const isTodoSaltado = (orden, salida) => ES_DE_PYTHON.test(orden) && ALGUNA_SALTADA.test(salida) && !ALGUNA_PASADA.test(salida)

@@ -102,6 +102,18 @@ class PruebasDelHook(unittest.TestCase):
             with self.subTest(comando=comando):
                 self.assertEqual(self.anotado_tras(comando), [("pasa", "total")])
 
+    def test_las_de_playwright_se_apuntan_como_una_parte(self):
+        # Solo prueban la pantalla: en verde no dicen nada de las pruebas unitarias.
+        for comando in ["npx playwright test", "pnpm exec playwright test", "yarn playwright test --project=chromium"]:
+            with self.subTest(comando=comando):
+                self.assertEqual(self.anotado_tras(comando), [("pasa", "parcial")])
+
+    def test_las_ordenes_de_playwright_que_no_prueban_no_se_apuntan(self):
+        for comando in ["npx playwright install", "npx playwright show-report", "npx playwright test --list",
+                        "npx playwright test --ui"]:
+            with self.subTest(comando=comando):
+                self.assertEqual(self.anotado_tras(comando), [])
+
     def test_apunta_que_fallan(self):
         self.fallar("npm test")
 
