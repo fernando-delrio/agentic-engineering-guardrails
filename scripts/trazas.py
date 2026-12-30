@@ -1,6 +1,6 @@
 """Revisión de trazas: lee las transcripciones de Claude Code del proyecto y agrupa los fallos que se repiten.
 
-Uso: python trazas.py [ruta] [--carpeta CARPETA] [--json]
+Uso: python trazas.py [ruta] [--carpeta CARPETA] [--json] [--mensajes N]
 
 Hace la parte mecánica del método de Husain (leer trazas reales y agrupar los fallos): clasifica, cuenta y dice qué
 líneas leer, de sesiones distintas. No enseña ni guarda nada del contenido: solo una clase de una lista cerrada, la
@@ -14,6 +14,7 @@ import json
 import os
 import re
 import sys
+from collections import Counter
 from datetime import datetime
 from itertools import groupby
 from pathlib import Path
@@ -34,6 +35,9 @@ OTRO = "otro"
 CARACTERES_DE_LA_SESION = 8
 CARACTERES_DEL_ID = 8
 MILISEGUNDOS = 1000
+MENSAJE = "mensaje"
+# Lo que Claude Code mete como si lo hubiera escrito la persona.
+NO_LO_ESCRIBIO_LA_PERSONA = ("<", "Caveat:", "This session is being continued", "[Request interrupted")
 MIN_SESIONES = 2
 MIN_VECES = 3
 MAX_LINEAS_QUE_LEER = 3
@@ -254,6 +258,50 @@ def sesiones_desde(raiz, desde, carpeta=None):
     return {_sesion(archivo) for archivo in archivos if archivo.stat().st_mtime * MILISEGUNDOS > desde}
 
 
+def _es_un_mensaje_suyo(apunte):
+    if apunte.get("type") != "user" or apunte.get("isMeta"):
+        return False
+    texto = " ".join(b.get("text", "") for b in _bloques(apunte) if b.get("type") == "text").strip()
+    return bool(texto) and not texto.startswith(NO_LO_ESCRIBIO_LA_PERSONA)
+
+
+def _usa_una_herramienta(apunte):
+    return any(bloque.get("type") == "tool_use" for bloque in _bloques(apunte))
+
+
+# Solo lo que escribió después de que el agente hiciera algo: antes no había nada que corregir.
+def _mensajes_del_archivo(archivo):
+    lineas = archivo.read_text(encoding="utf-8", errors="replace").splitlines()
+    apuntes = [(numero, apunte) for numero, apunte in enumerate(map(_leer_si_interesa, lineas), start=1) if apunte]
+    primer_trabajo = next((numero for numero, apunte in apuntes if _usa_una_herramienta(apunte)), len(lineas))
+    return [
+        Senal(MENSAJE, PERSONA, archivo.stem, _referencia(Lugar(archivo, archivo.stem, numero, {})), _milisegundos(apunte))
+        for numero, apunte in apuntes
+        if numero > primer_trabajo and _es_un_mensaje_suyo(apunte)
+    ]
+
+
+def leer_mensajes(raiz, carpeta=None):
+    archivos = transcripciones(carpeta or carpeta_de_transcripciones(raiz))
+    principales = [archivo for archivo in archivos if not _es_de_subagente(archivo)]
+    return [mensaje for archivo in principales for mensaje in _mensajes_del_archivo(archivo)]
+
+
+def _cupos(grupos, cuantos):
+    turnos = [indice for vuelta in range(cuantos) for indice, grupo in enumerate(grupos) if vuelta < len(grupo)]
+    return Counter(turnos[:cuantos])
+
+
+def _repartidos(grupo, cuantos):
+    return [grupo[indice * len(grupo) // cuantos] for indice in range(cuantos)]
+
+
+def muestra_de_mensajes(raiz, cuantos, carpeta=None):
+    grupos = [list(grupo) for _, grupo in groupby(leer_mensajes(raiz, carpeta), key=lambda una: una.sesion)]
+    cupos = _cupos(grupos, cuantos)
+    return [mensaje for indice, grupo in enumerate(grupos) for mensaje in _repartidos(grupo, cupos[indice])]
+
+
 def clave_de(senal):
     return f"{senal.herramienta}: {senal.clase}"
 
@@ -309,18 +357,41 @@ def revisar(raiz, carpeta, formatear):
     return Respuesta(HECHO, formatear(agrupar(senales), senales, encontrada))
 
 
+def _ensenar_muestra(raiz, carpeta, cuantos):
+    muestra = muestra_de_mensajes(raiz, cuantos, carpeta)
+    if not muestra:
+        return Respuesta(NO_HECHO, f"No hay mensajes tuyos que leer en las transcripciones de {raiz}.")
+    total = len(leer_mensajes(raiz, carpeta))
+    cabecera = f"{len(muestra)} de {total} mensajes tuyos, repartidos entre sesiones. Lee cada uno y di si estabas corrigiendo."
+    return Respuesta(HECHO, "\n".join([cabecera, *(f"- {mensaje.referencia}" for mensaje in muestra)]))
+
+
+def _al_menos_uno(texto):
+    numero = int(texto)
+    if numero < 1:
+        raise argparse.ArgumentTypeError("tiene que ser 1 o más")
+    return numero
+
+
 def leer_argumentos(argumentos):
     lector = argparse.ArgumentParser()
     lector.add_argument("ruta", nargs="?", default=".")
     lector.add_argument("--carpeta", type=Path, help="carpeta de transcripciones, si no es la de Claude Code")
     lector.add_argument("--json", action="store_true", dest="como_json")
+    lector.add_argument("--mensajes", type=_al_menos_uno, metavar="N", help="muestra de N mensajes de la persona para leer")
     return lector.parse_args(argumentos)
 
 
 def main(argumentos):
     opciones = leer_argumentos(argumentos)
     formatear = FORMATO_POR_OPCION[opciones.como_json]
-    respuesta = revisar(Path(opciones.ruta).absolute(), opciones.carpeta, formatear)
+    raiz = Path(opciones.ruta).absolute()
+    if opciones.mensajes:
+        return _contestar(_ensenar_muestra(raiz, opciones.carpeta, opciones.mensajes))
+    return _contestar(revisar(raiz, opciones.carpeta, formatear))
+
+
+def _contestar(respuesta):
     print(respuesta.mensaje)
     return respuesta.codigo
 

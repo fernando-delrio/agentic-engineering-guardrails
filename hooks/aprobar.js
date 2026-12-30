@@ -3,6 +3,7 @@
 const { anotarEvento, leerEntrada } = require('./eventos.cjs')
 const { aprobar, pendientesDe, rechazar, visible } = require('./aprobaciones.cjs')
 const confianza = require('./confianza.cjs')
+const { atenderOrdenDeLimite } = require('./limites.cjs')
 
 const ORDEN = /^\s*(aprobar|rechazar)\s+([0-9a-f]{8})\s*$/i
 
@@ -68,8 +69,11 @@ const leccionesConHuella = (entrada, huella) =>
 
 const atender = async () => {
   const entrada = await leerEntrada()
-  const [, orden, huella] = (entrada?.prompt ?? '').toLowerCase().match(ORDEN) ?? []
-  if (!orden || entrada.agent_id) return
+  if (!entrada || entrada.agent_id) return
+  const sobreLimites = atenderOrdenDeLimite(entrada)
+  if (sobreLimites) return responder(sobreLimites)
+  const [, orden, huella] = (entrada.prompt ?? '').toLowerCase().match(ORDEN) ?? []
+  if (!orden) return
   const acciones = pendientesDe(entrada).filter((pendiente) => visible(pendiente.huella) === huella)
   if (acciones.length === 1) return decidirAccion(entrada, orden, acciones[0])
   const lecciones = leccionesConHuella(entrada, huella)

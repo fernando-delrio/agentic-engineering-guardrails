@@ -159,7 +159,8 @@ def anotar(raiz, anotacion):
     error = _error_de_la_anotacion(anotacion, anotadas)
     if error:
         return Respuesta(NO_HECHO, error)
-    senal = next((s for s in trazas.leer_senales(raiz) if s.referencia == anotacion["referencia"]), None)
+    legibles = [*trazas.leer_senales(raiz), *trazas.leer_mensajes(raiz)]
+    senal = next((s for s in legibles if s.referencia == anotacion["referencia"]), None)
     if not senal:
         return Respuesta(NO_HECHO, f"{anotacion['referencia']} no es ninguna señal de las trazas de este proyecto.")
     nueva = {"ts": int(time.time() * MILISEGUNDOS), "clave": trazas.clave_de(senal), **anotacion}

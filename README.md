@@ -22,6 +22,7 @@ Un plugin abierto para Claude Code. Busca en tus sesiones los errores que se rep
 | Subes código sin saber qué se probó | La tarjeta de antes de subir lo saca de git y del registro de pruebas, no de lo que diga el agente |
 | Alguien mete en el repo una «lección» que tu agente obedecería | Una lección solo entra si tú la apruebas, con su huella, y la decisión se guarda fuera del repo |
 | El agente hace commit o push sin que lo veas | El hook `bloquear-git` se lo impide, también a sus subagentes, y le pide que te dé los comandos |
+| Le dices «no toques las pruebas» y lo olvida a la media hora | Escribes `limite: no tocar tests/` y cambiar ahí pide tu aprobación el resto de la sesión, también después de compactar. Leer y probar sigue igual |
 | «Puede usar Bash» es un permiso demasiado ancho | Lo que marques como sensible espera a que escribas `aprobar HUELLA`: vale una vez, durante 15 minutos y solo para esa llamada exacta |
 | Un error arreglado vuelve a los dos meses | Cada fallo lleva su prueba, y `/guardrails:comprobar --romper` reintroduce el fallo para ver que la prueba lo detecta |
 | No sabes si un cambio en las reglas empeora al agente | Una suite de 16 tareas con trampas, tres veces cada una. Cuatro se apartan para comprobar que el cambio vale también en lo que no se miró |
@@ -55,6 +56,7 @@ Si cada paso pide permiso, se acaba aprobando sin mirar. El plugin para donde un
 | Parada | Qué tienes delante |
 |---|---|
 | Antes de empezar | La spec y el plan, si construyes con `flujo-sdd` |
+| Cuando el agente va a tocar algo que le limitaste | La llamada y el límite; decides si pasa esa vez |
 | Antes de algo sin vuelta atrás | La llamada exacta y cómo se deshace; `aprobar HUELLA` vale una vez |
 | Antes de que el agente aprenda algo | El texto de la lección |
 | Antes de subir | La tarjeta, en tu terminal al subir o con `/guardrails:tarjeta` |
@@ -113,7 +115,7 @@ Cada pieza, con sus límites, ejemplos y plantillas, en [docs/EN-DETALLE.md](doc
 
 ## Cómo se sabe que funciona
 
-- **357 pruebas sin modelo**, en Ubuntu y Windows en cada cambio. Incluyen las formas conocidas de esquivar los hooks.
+- **392 pruebas sin modelo**, en Ubuntu y Windows en cada cambio. Incluyen las formas conocidas de esquivar los hooks.
 - **Una suite con modelo:** 16 tareas que empujan al agente a saltarse una regla, tres veces cada una. Última medida (28/12/2026, Sonnet, con la versión 0.14): **48 de 48**, y la parte apartada, 12 de 12, por 3,11 $ ([resultado](evals/ultimo-resultado.json)). Para saber que detecta algo, en la versión 0.10 se quitó el control de aprobaciones en una copia y sus casos cayeron a **0 de 3**.
 - **Un rojo que enseñó algo:** una tarea falló dos de tres, y al leer la transcripción se vio que fallaba el corrector, no el agente. Quedó como [incidente](.guardrails/incidentes/corrector-confunde-mencionar-con-escribir.json), con su prueba.
 - **El ciclo de aprendizaje, probado en una sesión real:** una anotación con un nombre inventado aparece al pie de la letra en el contexto de la sesión siguiente; sin ella, no aparece nada.
@@ -124,7 +126,7 @@ Cada pieza, con sus límites, ejemplos y plantillas, en [docs/EN-DETALLE.md](doc
 - **Probado de verdad solo en Claude Code.** Codex, Cursor y Windsurf cargan los mismos hooks según su documentación, sin probar dentro ([detalle](docs/INSTALAR.md)).
 - **La suite dice si un cambio empeora el arnés,** no cuánto mejora al agente frente a no usarlo.
 - **Que el agente repita menos un error aún no está medido.** El ciclo funciona de punta a punta; las cifras llegarán con las sesiones.
-- Versión **0.14.1**, en desarrollo.
+- Versión **0.15.0**, en desarrollo.
 
 ## De dónde sale
 

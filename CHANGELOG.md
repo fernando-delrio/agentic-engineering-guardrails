@@ -1,5 +1,18 @@
 # Cambios
 
+## 0.15.0 — 29/12/2026 (en desarrollo)
+
+Límites de la sesión, y una muestra de tus mensajes para medir cuánto corriges.
+
+- **`limite: no tocar tests/`** (`hooks/limites.cjs`): cambiar esas rutas pide tu aprobación con huella. `limite ver` y `limite quitar <n>`. Se guarda fuera del repo, dura la sesión y se vuelve a decir tras compactar.
+- **Leer y probar no se bloquea.** De la terminal solo se frena lo que escribe en la ruta.
+- **El agente no puede quitarse un límite** mandándose el mensaje ni abriendo otra sesión, ni fabricar la aprobación, tenga o no el proyecto acciones sensibles.
+- **La tarjeta avisa** si un archivo limitado cambió, lo haya escrito quien lo haya escrito.
+- **`trazas.py --mensajes N`:** una muestra de tus mensajes repartida entre sesiones, sin texto de las conversaciones. Las señales de corrección solo cogían los que empiezan como una: en un proyecto real, 1 de 274.
+- **Revisada por otro agente antes de publicar:** encontró órdenes corrientes bloqueadas sin motivo, escrituras que se colaban (`cp x tests/a.py 2>/dev/null`) y vías para quitarse el límite. Cada caso es ahora una prueba. Los arreglos no han pasado una segunda revisión.
+- **Lo que no cubre:** un script que escriba por dentro, un formateador, `find -delete` o `xargs rm` (los avisa la tarjeta), preferencias de estilo y restricciones que no son rutas. No es un sandbox.
+- **Sin comprobar:** no se ha probado en una sesión real de Claude Code, ni está medido que reduzca las correcciones.
+
 ## 0.14.1 — 29/12/2026 (en desarrollo)
 
 Playwright cuenta, y las tres trampas continúan una conversación previa.

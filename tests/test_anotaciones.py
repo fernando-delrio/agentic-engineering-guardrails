@@ -63,6 +63,16 @@ class PruebasDeAnotar(ConTrazas):
         self.assertIn("no es ninguna señal", anotaciones.anotar(self.raiz, anotacion("uno:99")).mensaje)
         self.assertEqual(anotaciones.leer_anotaciones(self.raiz), [])
 
+    def test_un_mensaje_de_la_muestra_tambien_se_anota(self):
+        encargo = {"type": "user", "timestamp": HORA, "message": {"content": "arregla el total"}}
+        correccion = {"type": "user", "timestamp": HORA, "message": {"content": "eso sigue mal, mira el iva"}}
+        self.sesion("tres", [encargo, *editar_sin_leer("c1"), correccion])
+
+        respuesta = anotaciones.anotar(self.raiz, anotacion("tres:4", modo="implementa-mal"))
+
+        self.assertEqual(respuesta.codigo, anotaciones.HECHO, respuesta.mensaje)
+        self.assertEqual(anotaciones.leer_anotaciones(self.raiz)[0]["clave"], "persona: mensaje")
+
     def test_sin_persona_no_se_anota(self):
         self.assertEqual(anotaciones.anotar(self.raiz, anotacion("uno:2", persona="")).codigo, anotaciones.NO_HECHO)
 

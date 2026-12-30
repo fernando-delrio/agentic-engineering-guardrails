@@ -4,6 +4,7 @@
 // Lo que nadie ha aprobado se enseña a la persona (systemMessage), nunca al agente.
 const { anotarEvento, leerEntrada } = require('./eventos.cjs')
 const confianza = require('./confianza.cjs')
+const { leerLimites } = require('./limites.cjs')
 
 const { APROBADA, SIN_DECIDIR, estadoDe, fraseDe, huellaDe, visible } = confianza
 
@@ -27,11 +28,20 @@ const redactar = (lecciones) =>
     ...lecciones.map(({ modo, veces, frase }) => `- ${modo}, ${veces} ${PALABRA_DE_VECES[veces] ?? 'veces'}. La última: «${frase}»`),
   ].join('\n')
 
-const contextoDe = (aprobadas) => {
+const textoDeLecciones = (aprobadas) => {
   const porModo = Object.entries(Object.groupBy(aprobadas, ({ modo }) => modo))
   const lecciones = porModo.map(resumirModo).toSorted((una, otra) => otra.veces - una.veces).slice(0, MAX_LECCIONES)
-  if (!lecciones.length) return {}
-  return { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: redactar(lecciones) } }
+  if (!lecciones.length) return []
+  return [redactar(lecciones)]
+}
+
+// Al compactar se resume la conversación: el límite se vuelve a decir como un hecho.
+const textoDeLimites = (limites) => limites.map(({ patron }) => `En esta sesión la persona puso este límite: no tocar ${patron}.`)
+
+const contextoDe = (limites, aprobadas) => {
+  const textos = [...textoDeLimites(limites), ...textoDeLecciones(aprobadas)]
+  if (!textos.length) return {}
+  return { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: textos.join('\n') } }
 }
 
 const lineaPendiente = (anotacion) => {
@@ -66,7 +76,7 @@ const recordar = async () => {
   const porEstado = Object.groupBy(recientes, (anotacion) => estadoDe(decisiones, anotacion))
   const pendientes = porEstado[SIN_DECIDIR] ?? []
   apuntarEnsenadas(entrada, pendientes.slice(0, MAX_PENDIENTES_A_LA_VISTA))
-  const salida = { ...avisoDe(pendientes), ...contextoDe(porEstado[APROBADA] ?? []) }
+  const salida = { ...avisoDe(pendientes), ...contextoDe(leerLimites(entrada), porEstado[APROBADA] ?? []) }
   if (!Object.keys(salida).length) return
   process.stdout.write(JSON.stringify(salida))
 }

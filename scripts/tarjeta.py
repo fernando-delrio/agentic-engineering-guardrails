@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
+import hashlib
 import json
 import re
 import subprocess
@@ -19,7 +20,7 @@ import unicodedata
 from pathlib import Path
 from typing import NamedTuple
 
-VERSION = "0.14.1"
+VERSION = "0.15.0"
 
 OK, AVISO, INFO = "ok", "aviso", "info"
 MARCAS = {OK: "✓", AVISO: "!", INFO: "·"}
@@ -67,6 +68,15 @@ FRASE_DE_LA_ULTIMA = {
 }
 AVISO_DE_LA_ULTIMA = {"falla": "las últimas pruebas fallaron", "sin_pruebas": "la última ejecución de pruebas no probó nada"}
 
+
+CARACTERES_DE_LA_CLAVE = 16
+PONER_UN_LIMITE = "poner"
+# Un límite de hace días es de un trabajo que ya no es este.
+MILISEGUNDOS_DE_VIGENCIA = 24 * 60 * 60 * MILISEGUNDOS
+SISTEMAS_SIN_MAYUSCULAS = ("win32", "darwin")
+TROZOS_DE_PATRON = {"**/": "(.*/)?", "**": ".*", "*": "[^/]*", "?": "[^/]"}
+COMODINES_Y_ESPECIALES = re.compile(r"\*\*/|\*\*|\*|\?|[^\w/*?]")
+TODO_LO_DE_DENTRO = re.compile(r"(/\*\*)+$")
 
 # Trampas para que las pruebas salgan en verde sin arreglar el código. Catálogo tomado de gstack
 # (garrytan/gstack, MIT, review/gate-integrity.md). Solo avisan: quién decide es la persona.
@@ -397,10 +407,91 @@ def _patrones_de_riesgo(raiz):
     return [patron.lower() for patron in propios if isinstance(patron, str)]
 
 
+# Los límites los pone la persona (hooks/limites.cjs) y viven fuera del repo. Aquí se mira lo que ningún hook
+# puede ver antes: si un archivo limitado cambió, lo haya escrito quien lo haya escrito.
+def _plegar(texto):
+    if sys.platform in SISTEMAS_SIN_MAYUSCULAS:
+        return texto.lower()
+    return texto
+
+
+def _archivo_de_limites(raiz):
+    clave = hashlib.sha256(_plegar(str(Path(raiz).resolve()).replace("\\", "/")).encode()).hexdigest()
+    return Path.home() / ".claude" / "guardrails" / "limites" / f"{clave[:CARACTERES_DE_LA_CLAVE]}.jsonl"
+
+
+def _leer_apunte(linea):
+    try:  # norma: permitir try -- una línea rota no puede dejar sin tarjeta; igual que eventos.py
+        return json.loads(linea)
+    except ValueError:
+        return None
+
+
+def _es_apunte(dato):
+    return isinstance(dato, dict) and isinstance(dato.get("patron"), str) and isinstance(dato.get("ts"), int)
+
+
+def limites_recientes(raiz):
+    ruta = _archivo_de_limites(raiz)
+    if not ruta.exists():
+        return []
+    vigentes = {}
+    for apunte in filter(_es_apunte, map(_leer_apunte, ruta.read_text(encoding="utf-8").splitlines())):
+        vigentes[(apunte.get("sesion"), apunte["patron"])] = apunte
+    desde = time.time() * MILISEGUNDOS - MILISEGUNDOS_DE_VIGENCIA
+    return [una for una in vigentes.values() if una.get("accion") == PONER_UN_LIMITE and una["ts"] > desde]
+
+
+def _expresion(patron):
+    return COMODINES_Y_ESPECIALES.sub(lambda hallado: TROZOS_DE_PATRON.get(hallado[0], re.escape(hallado[0])), patron)
+
+
+# Sin carpeta (tests, *.env) vale cualquier tramo de la ruta; con carpeta, cuenta desde la raíz.
+def _candidatos(ruta, patron):
+    tramos = ruta.split("/")
+    if "/" not in patron:
+        return tramos
+    return ["/".join(tramos[: indice + 1]) for indice in range(len(tramos))]
+
+
+def coincide_con_el_limite(ruta, patron):
+    limpio = _plegar(TODO_LO_DE_DENTRO.sub("", patron))
+    expresion = re.compile(_expresion(limpio))
+    return any(expresion.fullmatch(candidato) for candidato in _candidatos(_plegar(ruta), limpio))
+
+
+# Si la sesión se abrió en una subcarpeta, el límite cuenta desde ella.
+def _desde_la_sesion(ruta, base):
+    if not base:
+        return ruta
+    if not _plegar(ruta).startswith(_plegar(f"{base}/")):
+        return None
+    return ruta[len(base) + 1:]
+
+
+def _cambiado_pese_al_limite(estado, cambio, limite):
+    ruta = _desde_la_sesion(cambio.ruta, limite.get("base"))
+    if ruta is None or not coincide_con_el_limite(ruta, limite["patron"]):
+        return False
+    return not (estado.raiz / cambio.ruta).exists() or _cambiado_despues(estado.raiz, cambio, limite["ts"])
+
+
+def _aviso_del_limite(estado, limite):
+    rutas = [cambio.ruta for cambio in estado.cambios if _cambiado_pese_al_limite(estado, cambio, limite)]
+    if not rutas:
+        return []
+    return [_linea(AVISO, f"{_nombrar(rutas)}: cambió después del límite «no tocar {limite['patron']}»")]
+
+
+def _avisos_de_limites(estado):
+    return [aviso for limite in limites_recientes(estado.raiz) for aviso in _aviso_del_limite(estado, limite)]
+
+
 def bloque_riesgo(estado):
     patrones = _patrones_de_riesgo(estado.raiz)
     halladas = [(cambio.ruta, _patron_de(cambio.ruta, patrones)) for cambio in estado.cambios]
-    return [_linea(AVISO, f"{ruta} ({patron})") for ruta, patron in halladas if patron]
+    de_rutas = [_linea(AVISO, f"{ruta} ({patron})") for ruta, patron in halladas if patron]
+    return _avisos_de_limites(estado) + de_rutas
 
 
 def _resumen_de_cambios(cambios):

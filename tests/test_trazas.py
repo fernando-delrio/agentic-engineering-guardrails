@@ -1,6 +1,7 @@
 """Revisión de trazas: clasifica con una lista cerrada, agrupa lo que se repite y no saca nada del contenido."""
 
 import ctypes
+import io
 import json
 import os
 import subprocess
@@ -145,6 +146,44 @@ class PruebasDeAgrupacion(ConTranscripciones):
         self.sesion("dos", editar_sin_leer("b1"))
         patron = trazas.agrupar(trazas.leer_senales(self.raiz))[0]
         self.assertEqual(sorted(patron.lineas_que_leer), ["dos:2", "uno:2"])
+
+
+class PruebasDeLaMuestraDeMensajes(ConTranscripciones):
+    def trabajo_y_mensajes(self, identificador, textos):
+        return [mensaje_de_la_persona("hazme esto"), uso_de_herramienta(identificador, "Edit"),
+                *[mensaje_de_la_persona(texto) for texto in textos]]
+
+    def referencias(self, cuantos=30):
+        return [senal.referencia for senal in trazas.muestra_de_mensajes(self.raiz, cuantos)]
+
+    def test_salen_los_mensajes_que_siguen_a_un_trabajo_empiecen_como_empiecen(self):
+        self.sesion("uno", self.trabajo_y_mensajes("a1", ["esto no era lo que te pedi", "vale"]))
+
+        self.assertEqual(self.referencias(), ["uno:3", "uno:4"])
+
+    def test_no_salen_los_avisos_del_sistema_ni_los_resultados_ni_el_primer_encargo(self):
+        self.sesion("uno", [
+            mensaje_de_la_persona("primer encargo"), uso_de_herramienta("a1", "Edit"), error_de_herramienta("a1", "Exit code 1"),
+            mensaje_de_la_persona("<command-name>/x</command-name>"), mensaje_de_la_persona("Caveat: esto"),
+            mensaje_de_la_persona("This session is being continued from a previous one"),
+            mensaje_de_la_persona("metido por el programa", isMeta=True),
+        ])
+
+        self.assertEqual(self.referencias(), [])
+
+    def test_la_muestra_se_reparte_entre_sesiones_y_a_lo_largo_de_cada_una(self):
+        self.sesion("larga", self.trabajo_y_mensajes("a1", [f"mensaje {n}" for n in range(10)]))
+        self.sesion("corta", self.trabajo_y_mensajes("b1", ["solo uno"]))
+
+        self.assertEqual(sorted(self.referencias(4)), ["corta:3", "larga:3", "larga:6", "larga:9"])
+
+    def test_la_salida_no_saca_nada_del_contenido(self):
+        self.sesion("uno", self.trabajo_y_mensajes("a1", [SECRETO]))
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as salida:
+            trazas.main([str(self.raiz), "--mensajes", "5"])
+
+        self.assertIn("uno:3", salida.getvalue())
+        self.assertNotIn(SECRETO, salida.getvalue())
 
 
 class PruebasDelInforme(ConTranscripciones):

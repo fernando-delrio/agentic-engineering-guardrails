@@ -126,6 +126,22 @@ La huella cubre la sesión, la herramienta, sus parámetros, la carpeta y la ram
 
 **Hasta dónde llega:** reconoce el texto del comando, no lo que hace. Un agente que quiera esquivarlo puede esconder la orden en un script. Para un límite de verdad hace falta el sandbox y credenciales sin permiso.
 
+## Límites de la sesión
+
+Para lo que no es una regla del proyecto, sino de hoy: «esto no lo toques».
+
+| Escribes en el chat | Qué pasa |
+|---|---|
+| `limite: no tocar tests/` | Cambiar algo de `tests/` pide tu aprobación, con la misma orden `aprobar HUELLA` |
+| `limite ver` | Los límites de esta sesión, numerados |
+| `limite quitar 1` | Quita ese límite |
+
+Vale una carpeta, un archivo o un patrón (`*.env`), y varios a la vez (`tests/, docs y *.env`). Sin barra (`tests`, `*.env`) cuenta en cualquier carpeta; con barra (`src/legado`), desde la carpeta donde se abrió la sesión. Tiene que ser el mensaje entero: una frase que cite la orden no pone nada, y «no toques las pruebas» en lenguaje corriente tampoco. El límite es de la sesión: sobrevive a compactar y a retomarla, y una sesión nueva empieza sin él.
+
+Se frena editar y escribir desde la terminal (redirigir, borrar, mover, copiar encima, `sed -i`, restaurar la ruta con git), y también borrar o restaurar una carpeta que la contenga (`git checkout .`, `git reset --hard`). Leer y ejecutar pruebas no se toca.
+
+**Hasta dónde llega:** se miran las órdenes corrientes. Un script que escriba por dentro, o herramientas que reescriben archivos (un formateador, `find -delete`, `xargs rm`), no se ven antes de ejecutarlas. Por eso la tarjeta avisa de cualquier archivo limitado que haya cambiado después de poner el límite, en las últimas 24 horas. No es un sandbox.
+
 ## Quién prueba al arnés
 
 | Qué se prueba | Con qué | Usa un modelo |
