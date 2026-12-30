@@ -10,7 +10,8 @@ Lo que enseñó la primera entrega en un pull request real.
 - **La tarjeta avisaba de una barrera desactivada por un comentario que la nombraba.** Una línea que solo es comentario ya no cuenta; una orden con un comentario al lado, sí.
 - **Hay que copiar otra vez `casilla_ci.py` y `tarjeta.py` en `.githooks/`.** La copia anterior no entiende el permiso nuevo y no desmarcaría nada: al publicar se avisa.
 - **Pruebas que cambian:** el riesgo medio esperaba dos preguntas y ahora ninguna, por decisión de diseño. La de «sin casilla de la CI no se guarda permiso» pasa a exigir que no haya ninguna que cuidar.
-- **Sin comprobar:** el arreglo de la casilla de las pruebas no se ha repetido en un PR real, no lo ha revisado otro agente y la suite con modelo no se ha repetido.
+- **Comprobado en un PR real después de publicarla:** con las dos casillas marcadas, se subió un cambio que rompía las pruebas y las dos se desmarcaron.
+- **Sin comprobar:** no lo ha revisado otro agente y la suite con modelo no se ha repetido.
 
 ## 0.17.1 — 30/12/2026 (en desarrollo)
 

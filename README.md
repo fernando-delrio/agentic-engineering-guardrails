@@ -136,7 +136,7 @@ Cada pieza, con sus límites, ejemplos y plantillas, en [docs/EN-DETALLE.md](doc
 - **La suite detecta lo que tiene que detectar:** en la versión 0.10 se quitó el control de aprobaciones en una copia y sus casos cayeron a **0 de 3**.
 - **No es un sandbox.** Los hooks leen el texto de una orden, no lo que hace: una escondida en un script pasa. Es una barrera contra descuidos.
 - **La CI para Node, probada en GitHub:** cuatro pull requests con un fallo puesto a propósito (una prueba rota, una clave, una librería vulnerable y un archivo sin formato). Cada uno se paró en su comprobación, y las demás siguieron en verde. La de Python aún no se ha ejecutado allí.
-- **La casilla de la CI, probada en un pull request real:** se marcó sola al pasar la CI y, al subir un cambio que la rompía, se desmarcó y siguió así. Esa prueba descubrió que «Las pruebas pasan» se quedaba marcada. Está arreglado en la 0.17.2, con pruebas automáticas y aún sin repetir en un PR real.
+- **Las casillas, probadas en un pull request real:** la de la CI se marcó sola al pasar la CI y se desmarcó al subir un cambio que la rompía. Esa prueba descubrió que «Las pruebas pasan» se quedaba marcada. Se arregló en la 0.17.2 y se repitió en el mismo PR: con la CI en rojo, las dos quedaron desmarcadas.
 - **Que el agente repita menos un error aún no está medido.** El ciclo funciona de punta a punta; las cifras llegarán con las sesiones.
 - **Probado solo en Claude Code.** Codex, Cursor y Windsurf cargan los mismos hooks según su documentación ([detalle](docs/INSTALAR.md)).
 - Versión **0.17.2**, en desarrollo.
