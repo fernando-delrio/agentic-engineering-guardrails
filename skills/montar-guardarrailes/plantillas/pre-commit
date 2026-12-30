@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Formato y lint antes de guardar un commit. Tiene que tardar segundos: si es lento, la gente se lo salta.
+# Las pruebas no van aquí: se pasan al subir a main (pre-push) y en la CI.
+#
+# Plantilla del plugin guardrails: copiar en .githooks/pre-commit y ajustar COMPROBACIONES.
+
+set -u
+
+COMPROBACIONES=(
+  "npx --no-install lint-staged"
+  # "ruff check . && ruff format --check ."
+)
+
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+for comprobacion in "${COMPROBACIONES[@]}"; do
+  eval "$comprobacion" && continue
+  echo "✋ commit BLOQUEADO: falla «$comprobacion»."
+  exit 1
+done

@@ -71,6 +71,29 @@ class PruebasDelAuditor(unittest.TestCase):
         _escribir(self.raiz, ".githooks/casilla_ci.py", (RUTA_DEL_AUDITOR.parent / "casilla_ci.py").read_text(encoding="utf-8"))
         self.assertEqual(_estado(auditar.auditar(self.raiz), nombre), auditar.OK)
 
+    def test_sin_ci_da_aviso_y_no_fallo(self):
+        self.assertEqual(_estado(auditar.auditar(self.raiz), "CI"), auditar.AVISO)
+
+    def test_dice_que_le_falta_a_la_ci(self):
+        _escribir(self.raiz, "package.json", "{}")
+        _escribir(self.raiz, ".github/workflows/ci.yml", "permissions:\n  contents: read\n# gitleaks\n- run: npm test\n")
+        control = auditar.controlar_ci(self.raiz)
+        self.assertEqual(control.estado, auditar.AVISO)
+        self.assertEqual(control.detalle, "falta: buscar claves, revisar librerías, archivo de versiones (package-lock.json)")
+
+    def test_una_copia_vieja_de_las_barreras_da_aviso(self):
+        _escribir(self.raiz, ".github/workflows/ci.yml", "permissions:\n  contents: read\n- run: pytest && gitleaks && osv-scanner\n")
+        self.assertEqual(auditar.controlar_ci(self.raiz).estado, auditar.OK)
+        _escribir(self.raiz, ".githooks/barreras_ci.py", 'VERSION = "0.0.1"\n')
+        self.assertIn("barreras_ci.py", auditar.controlar_ci(self.raiz).detalle)
+
+    def test_las_plantillas_de_ci_pasan_el_control(self):
+        plantillas = RUTA_DEL_AUDITOR.parents[1] / "skills" / "montar-guardarrailes" / "plantillas"
+        for nombre in ("ci_node.yml", "ci_python.yml"):
+            with self.subTest(nombre=nombre):
+                _escribir(self.raiz, ".github/workflows/ci.yml", (plantillas / nombre).read_text(encoding="utf-8"))
+                self.assertEqual(auditar.controlar_ci(self.raiz).estado, auditar.OK)
+
     def test_sin_pre_push_la_tarjeta_no_aplica(self):
         self.assertEqual(_estado(auditar.auditar(self.raiz), "Tarjeta antes de subir"), auditar.NO_APLICA)
 

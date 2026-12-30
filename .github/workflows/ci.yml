@@ -13,6 +13,10 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # El commit que había antes de la subida; en un pull request se usa la rama de destino.
+  ANTERIOR: ${{ github.event_name == 'push' && github.event.before || '' }}
+
 jobs:
   pruebas:
     name: Pruebas en ${{ matrix.sistema }}
@@ -25,11 +29,13 @@ jobs:
     env:
       PYTHONUTF8: "1"
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
 
@@ -51,3 +57,61 @@ jobs:
       - name: Los JSON del plugin se pueden leer
         shell: bash
         run: git ls-files '*.json' | while read -r archivo; do python -m json.tool "$archivo" > /dev/null || exit 1; done
+
+  claves:
+    name: Claves
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Descargar gitleaks
+        env:
+          VERSION: "8.30.1"
+          SUMA: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tgz" "https://github.com/gitleaks/gitleaks/releases/download/v$VERSION/gitleaks_${VERSION}_linux_x64.tar.gz"
+          echo "$SUMA  $RUNNER_TEMP/gitleaks.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP" gitleaks
+      # Solo los commits del cambio. Una excepción va en .gitleaksignore, donde se ve; el comentario gitleaks:allow no vale.
+      - name: El cambio no añade ninguna clave
+        run: |
+          base="$(python3 scripts/barreras_ci.py --base)"
+          "$RUNNER_TEMP/gitleaks" git --redact --verbose --no-banner --no-color --ignore-gitleaks-allow --log-opts="$base..HEAD" . || {
+            echo "::error::Hay algo con forma de clave. Si es de verdad, ya está publicada: cámbiala en su servicio, no basta con borrarla."
+            exit 1
+          }
+
+  listo:
+    name: Listo
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [pruebas, claves]
+    # Sin esto, si otro trabajo falla este se salta, y GitHub puede dar por bueno un trabajo saltado.
+    if: always()
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # Con los scripts de la rama de destino: el cambio no puede traer una tarjeta que lo dé todo por bueno.
+      - name: Tarjeta para quien revisa
+        continue-on-error: true
+        env:
+          NECESITA: ${{ toJSON(needs) }}
+        run: |
+          base="$(python3 scripts/barreras_ci.py --base)"
+          if ! git cat-file -e "$base:scripts/barreras_ci.py"; then
+            echo "La tarjeta saldrá cuando estos scripts estén en la rama de destino." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          mkdir "$RUNNER_TEMP/de-la-base"
+          git show "$base:scripts/barreras_ci.py" > "$RUNNER_TEMP/de-la-base/barreras_ci.py"
+          git show "$base:scripts/tarjeta.py" > "$RUNNER_TEMP/de-la-base/tarjeta.py"
+          python3 "$RUNNER_TEMP/de-la-base/barreras_ci.py" --resumen "$base" >> "$GITHUB_STEP_SUMMARY"
+      - name: Han pasado todos los trabajos
+        env:
+          NECESITA: ${{ toJSON(needs) }}
+        run: python3 scripts/barreras_ci.py --listo

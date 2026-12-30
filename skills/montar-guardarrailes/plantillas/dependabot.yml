@@ -1,0 +1,15 @@
+# Plantilla del plugin guardrails: copiar en .github/dependabot.yml.
+# Las acciones de la CI van fijadas por commit; sin esto se quedarían viejas sin que nadie lo note.
+# gitleaks y osv-scanner no los ve Dependabot: su versión y su suma se cambian a mano en ci.yml.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    # Una semana de margen por si una versión recién publicada resulta ser maliciosa.
+    cooldown:
+      default-days: 7
+    groups:
+      acciones:
+        patterns: ["*"]

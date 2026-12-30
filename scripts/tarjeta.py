@@ -20,7 +20,7 @@ import unicodedata
 from pathlib import Path
 from typing import NamedTuple
 
-VERSION = "0.16.0"
+VERSION = "0.17.0"
 
 OK, AVISO, INFO = "ok", "aviso", "info"
 MARCAS = {OK: "✓", AVISO: "!", INFO: "·"}
@@ -57,7 +57,7 @@ TAPA_EL_RESULTADO = re.compile(r"[|;]|(?<!&)&(?!&)")
 NO_EJECUTA_PRUEBAS = re.compile(r"--collect-only|--co\b|--help|--version|--no-run|skipTests|--fixtures|--if-present")
 RUTAS_DE_RIESGO = (
     "*migrat*", "*auth*", "*login*", "*session*", "*permis*",
-    ".github/workflows/*", "*dockerfile*", "*.tf", "*docker-compose*",
+    ".github/workflows/*", ".githooks/*", ".husky/*", "*gitleaks*", "*osv-scanner*", "*dockerfile*", "*.tf", "*docker-compose*",
     ".env*", "*/.env*", "*settings*", "*config*",
     "*secret*", "*credential*", "*pago*", "*payment*", "*billing*", "*checkout*", "*stripe*", "*factura*",
     "*package.json", "*lock*", "*requirements*.txt", "*pyproject.toml",

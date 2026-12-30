@@ -12,7 +12,7 @@ Lo que el [README](../README.md) resume: qué hace cada hook, comando y skill, c
 | **Hook `exigir-aprobacion`** | Bloquea las acciones de `acciones_sensibles` hasta que la persona aprueba esa llamada concreta. Apagado mientras el proyecto no defina ninguna |
 | **Comando `/guardrails:arranque`** | Al llegar a un ordenador: rama, si hay que hacer `git pull`, lo último que se hizo y el siguiente paso (de `MEMORY.md`, el plan y la spec activa). No cambia nada |
 | **Comando `/guardrails:cierre`** | Antes de irse: pasa las pruebas, actualiza `MEMORY.md` y el plan, resume la sesión con sus tokens y su coste estimado, y da los comandos de commit y push |
-| **Comando `/guardrails:auditar`** | Mide si el arnés sigue al día con **trece controles** (documentos base, una sola fuente de reglas, memoria, permisos, pre-push, tarjeta antes de subir, rutas citadas, mapa de specs, fallos con comprobación, evals, reglas repetidas y resultados de evals) y da un informe. Solo lee y no tiene dependencias. Sale con error si algo falla; los avisos no hacen fallar |
+| **Comando `/guardrails:auditar`** | Mide si el arnés sigue al día con **catorce controles** (documentos base, una sola fuente de reglas, memoria, permisos, pre-push, tarjeta antes de subir, rutas citadas, mapa de specs, fallos con comprobación, evals, reglas repetidas y resultados de evals) y da un informe. Solo lee y no tiene dependencias. Sale con error si algo falla; los avisos no hacen fallar |
 | **Comando `/guardrails:tarjeta`** | La tarjeta de antes de subir: qué cambió, qué lo demuestra, qué no está comprobado, si hay trampas para salir en verde, qué rutas de riesgo se tocan (clave `rutas_de_riesgo`) y cuántas veces te ha pedido algo el agente. La misma sale en el `pre-push`. No bloquea |
 | **Comando `/guardrails:entrega`** | El mensaje del pull request con cada casilla unida a su prueba. Se publica solo el texto que apruebas, y la casilla de la CI se marca y se desmarca sola ([detalle](#la-entrega-casillas-que-no-pueden-mentir)) |
 | **Comando `/guardrails:comprobar`** | Ejecuta las pruebas que citan los fallos aprendidos y exige que pasen. Con `--romper` reintroduce el fallo (campo `Rompe:`) y exige que la prueba lo detecte: así se sabe que protege, no solo que existe |
@@ -164,6 +164,25 @@ Tú apruebas el texto exacto, que el hook te enseña sacado del archivo y no de 
 ```
 
 **Hasta dónde llega:** si subes sin el `pre-push` (desde la web u otro ordenador), la casilla no se entera hasta la siguiente subida o entrega. La espera a la CI dura 30 minutos y se corta si apagas el ordenador. Que una casilla sea verdad dice que esa comprobación pasó en ese commit, no que el cambio sea bueno. El agente usa tu cuenta de GitHub: un script retorcido podría editar el PR por otro camino.
+
+## La CI: que el verde signifique algo
+
+La casilla «CI is green» vale lo que valga la CI. `montar-guardarrailes` deja una lista para Node o Python, con los trabajos en paralelo:
+
+| Trabajo | Para si |
+|---|---|
+| Formato, Lint, Pruebas (dos versiones), Compilar, Navegador | Lo de siempre. Los dos últimos, solo si el proyecto los usa |
+| Claves (`gitleaks`) | Los commits del cambio añaden algo con forma de clave. Enseña el archivo y la línea, nunca la clave |
+| Librerías (`osv-scanner`) | El cambio añade una librería con un fallo conocido. Lo que ya había se cuenta y no para |
+| **Listo** | Alguno de los anteriores no ha pasado, se ha cancelado o se ha saltado |
+
+En GitHub marcas como obligatorio **solo «Listo»**. Ese trabajo deja también la tarjeta en el resumen de la ejecución, para que quien revisa la vea sin instalar nada. Usa los scripts y las rutas delicadas de la rama de destino, no los que traiga el cambio, y no comenta en el PR: haría falta permiso de escritura.
+
+**Cuándo se prueba cada cosa:** al hacer commit, formato y lint, en segundos; al subir a `main`, las comprobaciones del `pre-push`; en la CI, todo y en limpio.
+
+**Por dentro:** permisos de solo lectura, acciones fijadas por commit, descargas con su suma comprobada, `npm ci --ignore-scripts` y ningún título ni nombre de rama dentro de una orden.
+
+**Hasta dónde llega:** un PR puede cambiar la propia CI; la tarjeta lo marca como riesgo, pero lo tiene que ver una persona. Una clave que llega a la CI ya está publicada: hay que cambiarla. La primera vez que hay archivo de versiones, los fallos de las librerías se cuentan sin parar. Las versiones de `gitleaks` y `osv-scanner` se suben a mano.
 
 ## Quién prueba al arnés
 

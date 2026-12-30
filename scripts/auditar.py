@@ -42,6 +42,19 @@ ESTADOS = (OK, AVISO, FALLO, NO_APLICA)
 PATRONES_DE_RESULTADOS = ("evals/resultados/*.json", "docs/evals/resultados/*.json", "docs/*/resultados/*.json")
 
 
+BARRERAS = "barreras_ci.py"
+CARPETA_DE_LA_CI = Path(".github") / "workflows"
+COMENTARIO_DE_YAML = re.compile(r"^\s*#.*$", re.MULTILINE)
+# Reconoce herramientas por su nombre: una CI escrita de otra forma puede hacer lo mismo, y por eso solo avisa.
+LO_QUE_MIRA_UNA_CI = (
+    ("pruebas", re.compile(r"\b((npm|pnpm|yarn) (run )?test|pytest|unittest|vitest|jest|(go|cargo|dotnet|mvn|gradle) test)\b")),
+    ("buscar claves", re.compile(r"gitleaks|trufflehog|detect-secrets|ggshield")),
+    ("revisar librerías", re.compile(r"osv-scanner|dependency-review|(npm|pnpm|yarn) audit|pip-audit|trivy|snyk")),
+    ("permisos escritos", re.compile(r"^permissions:", re.MULTILINE)),
+)
+ARCHIVOS_DE_VERSIONES = {"package.json": ("package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb", "npm-shrinkwrap.json")}
+
+
 VERSION_DE_LA_COPIA = re.compile(r'^VERSION = "([^"]+)"', re.MULTILINE)
 # La tarjeta del plugin está al lado del auditor; en la CI de un proyecto, donde solo se copia el auditor, no.
 
@@ -268,6 +281,33 @@ def controlar_casilla_de_la_ci(raiz):
     return _controlar_copia(raiz, "Casilla de la CI", "casilla_ci.py")
 
 
+def _sin_archivo_de_versiones(raiz):
+    return [
+        f"archivo de versiones ({posibles[0]})"
+        for manifiesto, posibles in ARCHIVOS_DE_VERSIONES.items()
+        if (raiz / manifiesto).exists() and not any((raiz / nombre).exists() for nombre in posibles)
+    ]
+
+
+def _barreras_viejas(raiz):
+    copia, del_plugin = raiz / ".githooks" / BARRERAS, _version_de(Path(__file__).resolve().parent / BARRERAS)
+    if not copia.exists() or not del_plugin or _version_de(copia) == del_plugin:
+        return []
+    return [f"volver a copiar .githooks/{BARRERAS} ({del_plugin})"]
+
+
+def controlar_ci(raiz):
+    archivos = sorted((raiz / CARPETA_DE_LA_CI).glob("*.y*ml"))
+    if not archivos:
+        return Control("CI", AVISO, "sin .github/workflows: nada se comprueba fuera de este ordenador")
+    texto = "\n".join(COMENTARIO_DE_YAML.sub("", _leer(archivo)) for archivo in archivos)
+    faltan = [nombre for nombre, patron in LO_QUE_MIRA_UNA_CI if not patron.search(texto)]
+    faltan += _sin_archivo_de_versiones(raiz) + _barreras_viejas(raiz)
+    if faltan:
+        return Control("CI", AVISO, f"falta: {', '.join(faltan)}")
+    return Control("CI", OK, "pruebas, claves, librerías y permisos")
+
+
 CONTROLES = (
     controlar_documentos_base,
     controlar_claude_importa_agents,
@@ -276,6 +316,7 @@ CONTROLES = (
     controlar_pre_push,
     controlar_tarjeta,
     controlar_casilla_de_la_ci,
+    controlar_ci,
     controlar_rutas_citadas,
     controlar_mapa_de_specs,
     controlar_errores_aprendidos,

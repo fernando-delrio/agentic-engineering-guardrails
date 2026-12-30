@@ -1,5 +1,20 @@
 # Cambios
 
+## 0.17.0 — 30/12/2026 (en desarrollo)
+
+Equipo: una CI que se puede creer.
+
+- **Dos plantillas de CI,** `ci_node.yml` y `ci_python.yml`: formato de lo que cambia, lint, pruebas en dos versiones, compilar, navegador, claves y librerías.
+- **«Listo»** espera a todos y es el único trabajo que hay que marcar como obligatorio. Uno saltado o cancelado no cuenta como bueno.
+- **Para con lo nuevo, no con lo que ya había** (`scripts/barreras_ci.py`): claves en los commits del cambio (`gitleaks`) y librerías con fallos conocidos (`osv-scanner`).
+- **La tarjeta, en el resumen de la CI,** con los scripts y las rutas delicadas de la rama de destino. Solo afirma lo que ha ejecutado esa CI.
+- **Plantilla de `pre-commit`:** formato y lint, sin pruebas. Y `dependabot.yml`, para que las acciones fijadas no envejezcan.
+- **El auditor mira la CI:** avisa si faltan pruebas, claves, librerías, permisos o el archivo de versiones.
+- **La tarjeta señala** los cambios en `.githooks/`, `.husky/` y las excepciones de los dos escáneres.
+- **La CI del plugin** usa lo mismo: claves, «Listo» y acciones fijadas.
+- **Lo que no cubre:** un PR puede cambiar la propia CI, y eso lo tiene que ver una persona. `osv-scanner` consulta un servicio público con los nombres de las librerías.
+- **Sin comprobar:** las plantillas pasan `actionlint` y `zizmor`, y la lógica se ha probado con los escáneres reales, pero ningún proyecto las ha ejecutado todavía en GitHub. No la ha revisado otro agente ni se ha repetido la suite con modelo.
+
 ## 0.16.0 — 30/12/2026 (en desarrollo)
 
 La entrega: el mensaje del pull request, con casillas que no pueden decir de más.

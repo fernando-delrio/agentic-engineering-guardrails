@@ -1,0 +1,197 @@
+# Plantilla del plugin guardrails: copiar en .github/workflows/ci.yml y ajustar lo marcado con AJUSTAR.
+# Antes, copiar scripts/tarjeta.py y scripts/barreras_ci.py del plugin a .githooks/.
+# En GitHub, marca como obligatorio solo el trabajo «Listo»: espera a todos los demás.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# En un pull request, un commit nuevo cancela la ejecución vieja. En main se comprueban todos.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  # El commit que había antes de la subida; en un pull request se usa la rama de destino.
+  ANTERIOR: ${{ github.event_name == 'push' && github.event.before || '' }}
+  # AJUSTAR: valores de mentira para lo que la aplicación exija al compilar o probar. Nunca claves de verdad.
+  # JWT_SECRET: solo-para-la-ci
+
+jobs:
+  formato:
+    name: Formato (lo que cambia)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: |
+          base="$(python3 .githooks/barreras_ci.py --base)"
+          git diff --name-only -z --diff-filter=ACMR "$base" HEAD | xargs -0 -r npx prettier --check --ignore-unknown --
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run lint
+
+  pruebas:
+    name: Pruebas (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
+
+  # AJUSTAR: quítalo, también de «listo», si el proyecto no compila.
+  compilar:
+    name: Compilar
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build
+
+  # AJUSTAR: quítalo, también de «listo», si no hay pruebas de Playwright.
+  navegador:
+    name: Navegador
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+      - name: Guardar lo que se vio si falla
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: navegador
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  claves:
+    name: Claves
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Descargar gitleaks
+        env:
+          VERSION: "8.30.1"
+          SUMA: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tgz" "https://github.com/gitleaks/gitleaks/releases/download/v$VERSION/gitleaks_${VERSION}_linux_x64.tar.gz"
+          echo "$SUMA  $RUNNER_TEMP/gitleaks.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP" gitleaks
+      # Solo los commits del cambio. Una excepción va en .gitleaksignore, donde se ve; el comentario gitleaks:allow no vale.
+      - name: El cambio no añade ninguna clave
+        run: |
+          base="$(python3 .githooks/barreras_ci.py --base)"
+          "$RUNNER_TEMP/gitleaks" git --redact --verbose --no-banner --no-color --ignore-gitleaks-allow --log-opts="$base..HEAD" . || {
+            echo "::error::Hay algo con forma de clave. Si es de verdad, ya está publicada: cámbiala en su servicio, no basta con borrarla."
+            exit 1
+          }
+
+  librerias:
+    name: Librerías
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # Consulta osv.dev, un servicio público, con el nombre y la versión de cada librería.
+      - name: Descargar osv-scanner
+        env:
+          VERSION: "2.8.1"
+          SUMA: 57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/osv-scanner" "https://github.com/google/osv-scanner/releases/download/v$VERSION/osv-scanner_linux_amd64"
+          echo "$SUMA  $RUNNER_TEMP/osv-scanner" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/osv-scanner"
+      - name: El cambio no añade librerías con fallos conocidos
+        run: python3 .githooks/barreras_ci.py --librerias "$RUNNER_TEMP/osv-scanner"
+
+  listo:
+    name: Listo
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [formato, lint, pruebas, compilar, navegador, claves, librerias]
+    # Sin esto, si otro trabajo falla este se salta, y GitHub puede dar por bueno un trabajo saltado.
+    if: always()
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # Con los scripts de la rama de destino: el cambio no puede traer una tarjeta que lo dé todo por bueno.
+      - name: Tarjeta para quien revisa
+        continue-on-error: true
+        env:
+          NECESITA: ${{ toJSON(needs) }}
+        run: |
+          base="$(python3 .githooks/barreras_ci.py --base)"
+          if ! git cat-file -e "$base:.githooks/barreras_ci.py"; then
+            echo "La tarjeta saldrá cuando estos scripts estén en la rama de destino." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          mkdir "$RUNNER_TEMP/de-la-base"
+          git show "$base:.githooks/barreras_ci.py" > "$RUNNER_TEMP/de-la-base/barreras_ci.py"
+          git show "$base:.githooks/tarjeta.py" > "$RUNNER_TEMP/de-la-base/tarjeta.py"
+          python3 "$RUNNER_TEMP/de-la-base/barreras_ci.py" --resumen "$base" >> "$GITHUB_STEP_SUMMARY"
+      - name: Han pasado todos los trabajos
+        env:
+          NECESITA: ${{ toJSON(needs) }}
+        run: python3 .githooks/barreras_ci.py --listo
