@@ -14,7 +14,7 @@ Lo que el [README](../README.md) resume: qué hace cada hook, comando y skill, c
 | **Comando `/guardrails:cierre`** | Antes de irse: pasa las pruebas, actualiza `MEMORY.md` y el plan, resume la sesión con sus tokens y su coste estimado, y da los comandos de commit y push |
 | **Comando `/guardrails:auditar`** | Mide si el arnés sigue al día con **catorce controles** (documentos base, una sola fuente de reglas, memoria, permisos, pre-push, tarjeta antes de subir, rutas citadas, mapa de specs, fallos con comprobación, evals, reglas repetidas y resultados de evals) y da un informe. Solo lee y no tiene dependencias. Sale con error si algo falla; los avisos no hacen fallar |
 | **Comando `/guardrails:tarjeta`** | La tarjeta de antes de subir: qué cambió, qué lo demuestra, qué no está comprobado, si hay trampas para salir en verde, qué rutas de riesgo se tocan (clave `rutas_de_riesgo`) y cuántas veces te ha pedido algo el agente. La misma sale en el `pre-push`. No bloquea |
-| **Comando `/guardrails:entrega`** | El mensaje del pull request con cada casilla unida a su prueba. Se publica solo el texto que apruebas, y la casilla de la CI se marca y se desmarca sola ([detalle](#la-entrega-casillas-que-no-pueden-mentir)) |
+| **Comando `/guardrails:entrega`** | El mensaje del pull request con cada casilla unida a su prueba. Se publica solo el texto que apruebas, la casilla de la CI se marca y se desmarca sola, y la de las pruebas se desmarca si subes otro commit ([detalle](#la-entrega-casillas-que-no-pueden-mentir)) |
 | **Comando `/guardrails:comprobar`** | Ejecuta las pruebas que citan los fallos aprendidos y exige que pasen. Con `--romper` reintroduce el fallo (campo `Rompe:`) y exige que la prueba lo detecte: así se sabe que protege, no solo que existe |
 | **Comando `/guardrails:escalera`** | Dice en qué escalón está cada regla de `AGENTS.md`: mecánica (la vigila una prueba, un hook, la CI o un linter), documentada (solo remite a un documento) o prosa. Propone qué reglas subir a una comprobación y cuáles recortar. En desarrollo: es una heurística |
 | **Comando `/guardrails:panel`** | Abre en `127.0.0.1` una página que enseña en vivo qué agentes están dentro, cuáles han salido y qué se ha bloqueado, con una línea de tiempo por agente y una tabla de sesiones con sus tokens y su coste estimado. Arriba, «Lo que aprende»: cada error repetido con su estado (sin leer, anotado, en lección, en medida o aprendido) y las lecciones que entran en la próxima sesión. Lo alimentan los hooks del plugin con un [contrato cerrado](../hooks/EVENTOS.md): quién, qué herramienta y cuándo, nunca el comando. Los tokens son los que devolvió el proveedor y el coste, la estimación de Claude Code. En desarrollo |
@@ -149,13 +149,13 @@ Una casilla marcada en un pull request es una afirmación. `/guardrails:entrega`
 
 | Quién la demuestra | Cuándo se marca |
 |---|---|
-| El registro de pruebas («All tests pass») | La última vez pasaron todas y no ha cambiado nada después |
+| El registro de pruebas («All tests pass») | La última vez pasaron todas y no ha cambiado nada después. Si subes otro commit, se desmarca |
 | La CI («CI is green») | Han terminado bien todas las comprobaciones del último commit. Se anota el commit al lado |
 | Tú (el resto) | Solo si la marcas tú. Ante la duda, o con dos afirmaciones en una, es tuya |
 
-Tú apruebas el texto exacto, que el hook te enseña sacado del archivo y no de lo que cuente el agente. Esa aprobación incluye mantener al día una sola línea, la de la CI, hasta que el PR se fusione: **al subir otro commit se desmarca** y vuelve a marcarse si la CI pasa. El `pre-push` lo hace con su copia de `casilla_ci.py`.
+Tú apruebas el texto exacto, que el hook te enseña sacado del archivo y no de lo que cuente el agente. Esa aprobación incluye mantener al día dos casillas hasta que el PR se fusione. **Al subir otro commit se desmarcan las dos.** La de la CI vuelve a marcarse si pasa; la de las pruebas, cuando las ejecutes y vuelvas a usar `/guardrails:entrega`. Las tuyas no se tocan. El `pre-push` lo hace con su copia de `casilla_ci.py`: si es de otra versión, al publicar se avisa.
 
-**Según el riesgo.** Solo documentación o imágenes: nada más. Código corriente: dos preguntas para comprobar que sabes qué estás subiendo. Accesos, pagos, migraciones, secretos, dependencias o CI: cuatro. Las rutas delicadas son las de la tarjeta (`rutas_de_riesgo`).
+**Según el riesgo.** Solo documentación o imágenes: nada más. Código corriente: sin preguntas; junto al mensaje que apruebas van dos líneas con qué cambia y qué puede romperse. Accesos, pagos, migraciones, secretos, dependencias o CI: cuatro preguntas. Las rutas delicadas son las de la tarjeta (`rutas_de_riesgo`). Un equipo que esté aprendiendo puede pedir dos preguntas también en código corriente con `{ "entrega": { "preguntar_desde": "medio" } }`; las del riesgo alto no se pueden quitar.
 
 **Si una casilla de tu proyecto no se reconoce**, dilo en `.guardrails/config.json` (`demuestra` puede ser `pruebas`, `ci` o `persona`):
 

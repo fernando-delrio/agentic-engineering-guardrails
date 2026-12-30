@@ -20,7 +20,7 @@ import unicodedata
 from pathlib import Path
 from typing import NamedTuple
 
-VERSION = "0.17.0"
+VERSION = "0.17.2"
 
 OK, AVISO, INFO = "ok", "aviso", "info"
 MARCAS = {OK: "✓", AVISO: "!", INFO: "·"}
@@ -106,6 +106,8 @@ MARGEN = re.compile(r"(timeout|retries|retry|tolerance|delta|epsilon)\w*\s*[=:(]
 CADENA = re.compile(r"\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\\n])*`")
 # Una orden que se salta una barrera suele ir entre comillas cuando la lanza un script.
 CUENTA_ENTRE_COMILLAS = "desactiva una barrera"
+# Solo si la línea entera es un comentario: detrás de un «*/» puede haber una orden.
+LINEA_DE_COMENTARIO = re.compile(r"^[ \t]*(#(?=\s|$)|//|(/\*|\*(?=\s))(?!.*\*/[ \t]*\S)).*$", re.MULTILINE)
 SALTO_DE_CI = re.compile(r"\[(skip ci|ci skip)\]", re.IGNORECASE)
 
 
@@ -573,7 +575,7 @@ def _empieza_fuera(posicion, cadenas):
 # Mencionar una trampa en un texto, como hacen sus propias pruebas, no es hacerla.
 def _aparece(patron, nombre, archivo):
     if nombre == CUENTA_ENTRE_COMILLAS and not ARCHIVO_DE_PRUEBAS.search(archivo.ruta):
-        return bool(re.search(patron, archivo.anadidas))
+        return bool(re.search(patron, LINEA_DE_COMENTARIO.sub("", archivo.anadidas)))
     cadenas = [cadena.span() for cadena in CADENA.finditer(archivo.anadidas)]
     return any(_empieza_fuera(hallada.start(), cadenas) for hallada in re.finditer(patron, archivo.anadidas))
 

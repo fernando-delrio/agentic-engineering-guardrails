@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="250" viewBox="0 0 960 250" role="img" aria-label="La casilla de la CI: 1, la CI pasa y la casilla se marca con su commit; 2, subes otro cambio y se desmarca sola; 3, solo vuelve a marcarse si la CI pasa otra vez.">
+<style>text{font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}.t{font-size:18px;font-weight:700;fill:#f1f5f9}.c{font-size:14px;fill:#cbd5e1}.k{font-size:15px;fill:#f1f5f9}.m{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:13px;fill:#94a3b8}.n{font-size:14px;font-weight:700;fill:#0f172a}</style>
+<rect width="960" height="250" rx="14" fill="#0f172a"/>
+<g>
+<rect x="24" y="24" width="280" height="202" rx="10" fill="#1e293b" stroke="#4ade80" stroke-width="1.5"/>
+<circle cx="50" cy="54" r="13" fill="#4ade80"/><text x="50" y="59" text-anchor="middle" class="n">1</text>
+<text x="74" y="60" class="t">La CI pasa</text>
+<rect x="40" y="86" width="248" height="58" rx="8" fill="#0f172a"/>
+<rect x="54" y="98" width="18" height="18" rx="4" fill="#4ade80"/><path d="M58 107l4 4 7-8" fill="none" stroke="#0f172a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="82" y="112" class="k">La CI está en verde</text><text x="82" y="133" class="m">commit a1b2c3d</text>
+<text x="40" y="176" class="c">Se marca sola y dice</text><text x="40" y="196" class="c">en qué versión es verdad.</text>
+</g>
+<path d="M310 125h12m-5-5l5 5-5 5" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<g>
+<rect x="340" y="24" width="280" height="202" rx="10" fill="#1e293b" stroke="#fbbf24" stroke-width="1.5"/>
+<circle cx="366" cy="54" r="13" fill="#fbbf24"/><text x="366" y="59" text-anchor="middle" class="n">2</text>
+<text x="390" y="60" class="t">Subes otro cambio</text>
+<rect x="356" y="86" width="248" height="58" rx="8" fill="#0f172a"/>
+<rect x="371" y="99" width="16" height="16" rx="4" fill="none" stroke="#94a3b8" stroke-width="2"/>
+<text x="398" y="112" class="k">La CI está en verde</text><text x="398" y="133" class="m">sin comprobar</text>
+<text x="356" y="176" class="c">Se desmarca: lo de antes</text><text x="356" y="196" class="c">ya no demuestra nada.</text>
+</g>
+<path d="M626 125h12m-5-5l5 5-5 5" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<g>
+<rect x="656" y="24" width="280" height="202" rx="10" fill="#1e293b" stroke="#f87171" stroke-width="1.5"/>
+<circle cx="682" cy="54" r="13" fill="#f87171"/><text x="682" y="59" text-anchor="middle" class="n">3</text>
+<text x="706" y="60" class="t">Algo se ha roto</text>
+<rect x="672" y="86" width="248" height="58" rx="8" fill="#0f172a"/>
+<rect x="687" y="99" width="16" height="16" rx="4" fill="none" stroke="#94a3b8" stroke-width="2"/>
+<text x="714" y="112" class="k">La CI está en verde</text><text x="714" y="133" class="m">la CI ha fallado</text>
+<text x="672" y="176" class="c">Sigue sin marcar hasta</text><text x="672" y="196" class="c">que la CI pase otra vez.</text>
+</g>
+</svg>

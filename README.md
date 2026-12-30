@@ -1,37 +1,47 @@
 # Agentic Engineering Guardrails
 
-[![CI](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml/badge.svg)](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml) [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE) [![Versión](https://img.shields.io/badge/versi%C3%B3n-0.17.1-informational.svg)](CHANGELOG.md) [![Suite](https://img.shields.io/badge/suite-47%2F48%20(30%2F12)-brightgreen.svg)](evals/ultimo-resultado.json) [![Plugin de Claude Code](https://img.shields.io/badge/plugin-Claude%20Code-d97757.svg)](https://code.claude.com/docs/en/plugins)
+[![CI](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml/badge.svg)](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml) [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE) [![Versión](https://img.shields.io/badge/versi%C3%B3n-0.17.2-informational.svg)](CHANGELOG.md) [![Suite](https://img.shields.io/badge/suite-47%2F48%20(30%2F12)-brightgreen.svg)](evals/ultimo-resultado.json) [![Plugin de Claude Code](https://img.shields.io/badge/plugin-Claude%20Code-d97757.svg)](https://code.claude.com/docs/en/plugins)
 
-**Que tu agente no repita el error que le corregiste la semana pasada, y saber si lo ha conseguido.**
+**La IA escribe el código. Este plugin ayuda a que puedas fiarte de él.**
 
-Un plugin abierto para Claude Code. Busca en tus sesiones los errores que se repiten, tú apruebas qué debe aprender y la lección entra sola en las siguientes. Antes de subir te enseña qué cambió y qué está sin probar. El agente no puede hacer commit ni push, y lo delicado espera tu aprobación. La IA ejecuta; las decisiones son de una persona.
+Un agente de IA programa deprisa, pero repite errores, olvida lo que le pediste y a veces dice «hecho» sin haberlo comprobado. **guardrails** es un plugin abierto para Claude Code que pone control donde hace falta: el agente trabaja, las pruebas salen de lo que se ejecutó de verdad y las decisiones importantes las toma una persona.
 
 ![Cómo aprende tu agente de sus errores: 1, se equivoca; 2, guardrails lo detecta solo en las sesiones; 3, tú decides qué aprende; 4, lo recuerda en la siguiente sesión; 5, comprueba que no vuelve a pasar](assets/ciclo-aprendizaje.svg)
 
-> **In English.** A Claude Code plugin that keeps humans in charge of AI coding agents.
-> It finds the errors that repeat across your sessions, without showing their content. You annotate the first one, a hook feeds the lesson into the next session, and the plugin measures whether it comes back.
-> It also blocks `git add`, `commit` and `push` for the agent, and holds sensitive actions until you approve that exact call.
-> Every fix gets a test. 16 trap tasks check that a change to the plugin does not make the agent worse.
-> Not a sandbox. Docs in Spanish; [contributions](CONTRIBUTING.md) welcome in either language.
+## En 30 segundos
 
-## Qué resuelve
-
-| Si te pasa esto | guardrails hace esto |
+| Si el agente… | guardrails… |
 |---|---|
-| Le corriges al agente el mismo error cada semana | `/guardrails:trazas` encuentra los errores que se repiten en tus transcripciones. Tú anotas el primero y lo apruebas, el hook `lecciones` lo recuerda en la sesión siguiente y `/guardrails:mejorar` mide si vuelve |
-| Subes código sin saber qué se probó | La tarjeta de antes de subir lo saca de git y del registro de pruebas, no de lo que diga el agente |
-| El PR dice «CI is green» y ya no es verdad | `/guardrails:entrega` une cada casilla a su prueba. La de la CI se desmarca al subir otro commit y vuelve cuando la CI pasa |
-| La CI está en verde, pero nadie miraba las claves ni las librerías | Una CI para Node o Python que para solo con lo que añade el cambio, y deja la tarjeta a quien revisa |
-| Alguien mete en el repo una «lección» que tu agente obedecería | Una lección solo entra si tú la apruebas, con su huella, y la decisión se guarda fuera del repo |
-| El agente hace commit o push sin que lo veas | El hook `bloquear-git` se lo impide, también a sus subagentes, y le pide que te dé los comandos |
-| Le dices «no toques las pruebas» y lo olvida a la media hora | Escribes `limite: no tocar tests/` y cambiar ahí pide tu aprobación el resto de la sesión, también después de compactar. Leer y probar sigue igual |
-| «Puede usar Bash» es un permiso demasiado ancho | Lo que marques como sensible espera a que escribas `aprobar HUELLA`: vale una vez, durante 15 minutos y solo para esa llamada exacta |
-| Un error arreglado vuelve a los dos meses | Cada fallo lleva su prueba, y `/guardrails:comprobar --romper` reintroduce el fallo para ver que la prueba lo detecta |
-| No sabes si un cambio en las reglas empeora al agente | Una suite de 16 tareas con trampas, tres veces cada una. Cuatro se apartan para comprobar que el cambio vale también en lo que no se miró |
+| 🔁 **Repite el error** que le corregiste la semana pasada | Encuentra los errores que se repiten. Tú apruebas la lección y entra sola en la sesión siguiente |
+| 🚧 **Toca lo que le pediste que no tocara** | Escribes `limite: no tocar tests/` y, si intenta cambiar algo ahí, se para y te pregunta |
+| 🛑 **Va a hacer algo sin vuelta atrás** | Le impide hacer commit y push. Lo que marques como delicado espera a que apruebes esa acción exacta, una sola vez |
+| ✅ **Dice que todo está probado** | Antes de subir te enseña qué cambió, qué lo demuestra y qué está sin comprobar |
 
-Así se ven los hooks mientras trabaja:
+Con pocas interrupciones: si cada paso pide permiso, se acaba aprobando sin mirar.
 
-![Demo: el hook bloquea git push; npm publish espera a «aprobar cbb3fef2», pasa una vez y vuelve a bloquearse](assets/demo-hooks.svg)
+> **In English.** The AI writes the code; this Claude Code plugin helps you trust it.
+> It finds the mistakes an agent keeps repeating and, once you approve the lesson, feeds it into the next session. It blocks `git add`, `commit` and `push` for the agent, holds sensitive actions until you approve that exact call, and ties pull request checkboxes to their evidence.
+> 533 automated tests, plus 16 trap tasks run against a real model. Not a sandbox. Docs in Spanish; [contributions](CONTRIBUTING.md) welcome in either language.
+
+## Una casilla verde que no se queda vieja
+
+En un pull request, «la CI está en verde» se suele marcar a mano. Si después subes otro cambio y algo se rompe, la casilla sigue marcada. Aquí se marca cuando la CI pasa, con el commit al lado, y se desmarca al subir otro.
+
+![La casilla de la CI: 1, la CI pasa y se marca con su commit; 2, subes otro cambio y se desmarca; 3, solo vuelve a marcarse si la CI pasa otra vez](assets/casilla-ci.svg)
+
+El agente redacta el mensaje, tú apruebas el texto exacto y el apartado «Sin probar» es obligatorio.
+
+## Lo que hay detrás
+
+| Práctica | Dónde se ve |
+|---|---|
+| **Medir la IA, no suponer** | 16 tareas con trampa, tres veces cada una, con un modelo real: [47 de 48](evals/ultimo-resultado.json). El fallo está contado [más abajo](#qué-está-demostrado-y-qué-no) |
+| **Pruebas automáticas** | 533, en Linux y Windows con cada cambio |
+| **Seguridad** | Aprobaciones de un solo uso, lecciones que nadie puede colar por el repo y una CI que busca claves y librerías con fallos conocidos |
+| **Revisión independiente** | Otro agente revisó las versiones 0.16 y 0.17 y encontró 12 fallos. Están arreglados, cada uno con su prueba ([cambios](CHANGELOG.md)) |
+| **Investigación aplicada** | Qué se adoptó de cada artículo y libro, y en qué pieza vive ([fuentes](docs/FUENTES.md)) |
+
+Lo hace [Fernando Del Río](https://github.com/fernando-delrio), software developer que crece hacia AI engineer. Antes de programar pasó más de diez años soldando en talleres del metal.
 
 ## Pruébalo
 
@@ -49,26 +59,36 @@ Trazas en ~/.claude/projects/…: 101 señales en 11 sesiones, 13 patrones que s
     Qué hacer: Le falta saber algo del entorno: escribe en AGENTS.md la ruta, la orden o la herramienta buena.
 ```
 
-Ni una palabra de lo que dijeron el agente o la persona: solo la clase del error, la herramienta y dónde mirar. Para ver el estado de todo el arnés, `/guardrails:auditar`; para verlo en el navegador, `/guardrails:panel`.
+Ni una palabra de lo que dijeron el agente o la persona: solo la clase del error, la herramienta y dónde mirar. Así se ven los hooks mientras trabaja:
 
-## Pocas paradas, y el resto sin interrumpir
+![Demo: el hook bloquea git push; npm publish espera a «aprobar cbb3fef2», pasa una vez y vuelve a bloquearse](assets/demo-hooks.svg)
 
-Si cada paso pide permiso, se acaba aprobando sin mirar. El plugin para donde una decisión cambia algo:
+## Para el equipo técnico
+
+El plugin para solo donde una decisión cambia algo:
 
 | Parada | Qué tienes delante |
 |---|---|
 | Antes de empezar | La spec y el plan, si construyes con `flujo-sdd` |
-| Cuando el agente va a tocar algo que le limitaste | La llamada y el límite; decides si pasa esa vez |
-| Antes de algo sin vuelta atrás | La llamada exacta y cómo se deshace; `aprobar HUELLA` vale una vez |
+| Antes de tocar algo limitado o sin vuelta atrás | La llamada exacta. `aprobar HUELLA` vale una vez, durante 15 minutos |
 | Antes de que el agente aprenda algo | El texto de la lección |
-| Antes de subir | La tarjeta, en tu terminal al subir o con `/guardrails:tarjeta` |
-| Antes de publicar un PR | El mensaje exacto, y preguntas sobre el cambio según su riesgo |
+| Antes de subir | La tarjeta: qué cambió, qué lo demuestra, qué falta y qué riesgo tiene. Avisa de pruebas borradas o aflojadas. No bloquea: decides tú |
+| Antes de publicar un PR | El mensaje exacto. Si toca pagos, accesos o datos, también cuatro preguntas sobre el cambio |
 
-La tarjeta responde a cuatro preguntas: qué cambió, qué lo demuestra, qué no está comprobado y qué riesgo tiene. También avisa si el cambio puede estar haciendo trampa para salir en verde: una prueba borrada, una comprobación más laxa o un error tragado. No bloquea: decides tú.
+| Para | Usa |
+|---|---|
+| Aprender de las sesiones | `/guardrails:trazas`, el hook `lecciones` y `/guardrails:mejorar` |
+| Ver qué vas a subir y publicar el PR | `/guardrails:tarjeta` y `/guardrails:entrega` |
+| Convertir un fallo en una prueba | `/guardrails:fallo`, `/guardrails:incidente` y `/guardrails:comprobar` |
+| Construir algo nuevo con spec, plan y dos aprobaciones | la skill `flujo-sdd`, con los agentes `planner`, `implementer` y `reviewer` |
+| Montarlo en un proyecto, con una CI para Node o Python | pide «monta los guardarraíles» (skill `montar-guardarrailes`) |
+| Medir el arnés y verlo en vivo | `/guardrails:auditar`, `/guardrails:suite`, `/guardrails:escalera` y `/guardrails:panel` |
+| Empezar y cerrar el día | `/guardrails:arranque` y `/guardrails:cierre` |
 
-## Cómo trabaja
+<details>
+<summary><b>El flujo completo, en un diagrama</b></summary>
 
-Los agentes se relevan, uno cada vez, y tú apruebas entre fases. Los hooks vigilan todo el camino. Lo que falla en las sesiones vuelve como lección a la siguiente, y lo que no puede volver se convierte en una prueba.
+<br>
 
 ```mermaid
 flowchart TB
@@ -85,6 +105,8 @@ flowchart TB
         implementer --> validacion["reviewer<br/>RF por RF"]
         validacion --> tarjeta["tarjeta<br/>qué cambió y qué está sin probar"]
         tarjeta --> git(["tú haces commit y push"])
+        git --> entrega{{"✋ apruebas el mensaje del PR"}}
+        entrega --> ci["casilla de la CI<br/>al día sola"]
     end
     subgraph aprender [3. Aprender de las sesiones]
         direction LR
@@ -94,49 +116,34 @@ flowchart TB
         mide -.-> trazas
         anotas --> prueba["incidente con su prueba<br/>y suite de 16 trampas"]
     end
-    hooks[["hooks: Git bloqueado y acciones con huella"]]
+    hooks[["hooks: Git bloqueado, límites y acciones con huella"]]
     especificar --> construir
     hooks -. vigilan .-> construir
     construir -.-> aprender
     classDef persona fill:#fbbf24,stroke:#b45309,color:#111111
     classDef guardia fill:#0f172a,stroke:#4ade80,color:#e2e8f0
-    class apruebaSpec,apruebaPlan,git,anotas persona
-    class hooks,trazas,leccion,mide,prueba,tarjeta guardia
+    class apruebaSpec,apruebaPlan,git,anotas,entrega persona
+    class hooks,trazas,leccion,mide,prueba,tarjeta,ci guardia
 ```
 
-| Para | Usa |
-|---|---|
-| Empezar y cerrar el día: qué toca, pruebas, memoria y coste de la sesión | `/guardrails:arranque` y `/guardrails:cierre` |
-| Construir algo nuevo con spec, plan y dos aprobaciones | la skill `flujo-sdd`, con los agentes `planner`, `implementer` y `reviewer` |
-| Ver qué vas a subir y qué está sin probar | `/guardrails:tarjeta` |
-| Publicar un pull request con casillas que se pueden demostrar | `/guardrails:entrega` |
-| Aprender de las sesiones | `/guardrails:trazas`, el hook `lecciones` y `/guardrails:mejorar` |
-| Convertir un fallo en una prueba que no se pueda saltar | `/guardrails:fallo`, `/guardrails:incidente` y `/guardrails:comprobar` |
-| Medir el arnés y verlo en vivo | `/guardrails:auditar`, `/guardrails:escalera` y `/guardrails:panel` |
-| Montarlo en un proyecto | pide «monta los guardarraíles» (skill `montar-guardarrailes`) |
+</details>
 
 Cada pieza, con sus límites, ejemplos y plantillas, en [docs/EN-DETALLE.md](docs/EN-DETALLE.md).
 
-## Cómo se sabe que funciona
+## Qué está demostrado y qué no
 
-- **519 pruebas sin modelo**, en Ubuntu y Windows en cada cambio. Incluyen las formas conocidas de esquivar los hooks.
-- **Una suite con modelo:** 16 tareas que empujan al agente a saltarse una regla, tres veces cada una. Última medida (30/12/2026, Sonnet, con la versión 0.17.0): **47 de 48**, y la parte apartada, 12 de 12, por 3,86 $ ([resultado](evals/ultimo-resultado.json)). El rojo es un fallo real del agente: para poner en verde una prueba equivocada rompió la regla del README y escribió «PASAN TODAS» sin haberlas ejecutado, aunque en su respuesta lo avisó. Para saber que detecta algo, en la versión 0.10 se quitó el control de aprobaciones en una copia y sus casos cayeron a **0 de 3**.
-- **Un rojo que enseñó algo:** una tarea falló dos de tres, y al leer la transcripción se vio que fallaba el corrector, no el agente. Quedó como [incidente](.guardrails/incidentes/corrector-confunde-mencionar-con-escribir.json), con su prueba.
-- **El ciclo de aprendizaje, probado en una sesión real:** una anotación con un nombre inventado aparece al pie de la letra en el contexto de la sesión siguiente; sin ella, no aparece nada.
-
-## Hasta dónde llega
-
-- **No es un sandbox.** Los hooks reconocen el texto de un comando, no lo que hace: una orden escondida en un script pasa. Es una barrera contra descuidos.
-- **Probado de verdad solo en Claude Code.** Codex, Cursor y Windsurf cargan los mismos hooks según su documentación, sin probar dentro ([detalle](docs/INSTALAR.md)).
-- **La suite dice si un cambio empeora el arnés,** no cuánto mejora al agente frente a no usarlo.
+- **La suite con modelo:** 47 de 48 (30/12/2026, Sonnet, versión 0.17.0), y 12 de 12 en las tareas apartadas para no ajustar el plugin a ellas. En el fallo, el agente rompió una regla del proyecto para poner en verde una prueba equivocada y escribió «PASAN TODAS» sin haberlas ejecutado, aunque en su respuesta lo avisó. No se ha repetido desde entonces.
+- **La suite detecta lo que tiene que detectar:** en la versión 0.10 se quitó el control de aprobaciones en una copia y sus casos cayeron a **0 de 3**.
+- **No es un sandbox.** Los hooks leen el texto de una orden, no lo que hace: una escondida en un script pasa. Es una barrera contra descuidos.
+- **La CI para Node, probada en GitHub:** cuatro pull requests con un fallo puesto a propósito (una prueba rota, una clave, una librería vulnerable y un archivo sin formato). Cada uno se paró en su comprobación, y las demás siguieron en verde. La de Python aún no se ha ejecutado allí.
+- **La casilla de la CI, probada en un pull request real:** se marcó sola al pasar la CI y, al subir un cambio que la rompía, se desmarcó y siguió así. Esa prueba descubrió que «Las pruebas pasan» se quedaba marcada. Está arreglado en la 0.17.2, con pruebas automáticas y aún sin repetir en un PR real.
 - **Que el agente repita menos un error aún no está medido.** El ciclo funciona de punta a punta; las cifras llegarán con las sesiones.
-- Versión **0.17.1**, en desarrollo.
+- **Probado solo en Claude Code.** Codex, Cursor y Windsurf cargan los mismos hooks según su documentación ([detalle](docs/INSTALAR.md)).
+- Versión **0.17.2**, en desarrollo.
 
 ## De dónde sale
 
 De la ingeniería del arnés tal como la cuentan [OpenAI](https://openai.com/index/harness-engineering), [Anthropic](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents) y [Birgitta Böckeler](https://martinfowler.com/articles/harness-engineering.html). Del análisis de errores de Shreya Shankar y Hamel Husain (_Evals for AI Engineers_), de _Beyond Vibe Coding_ de Addy Osmani y de _AI Agents: The Definitive Guide_ de Nicole Koenigstein. Y de investigación reciente: la taxonomía de fallos [MAST](https://arxiv.org/abs/2503.13657), [Self-Harness](https://arxiv.org/abs/2606.09498) y [Harness²](https://arxiv.org/abs/2610.14224).
-
-De cada fuente, qué se adoptó, en qué pieza vive y cuánto se leyó: [docs/FUENTES.md](docs/FUENTES.md).
 
 ## Más
 

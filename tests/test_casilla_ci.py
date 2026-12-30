@@ -319,5 +319,79 @@ class PruebasDeAlSubir(ConGitHub):
         self.lanzar.assert_called_once_with(self.permiso.raiz, "mejora", NUEVO)
 
 
+class PruebasDeLaCasillaDeLasPruebas(ConGitHub):
+    """Lo que pasó en un PR real: la CI en rojo, su casilla desmarcada y «Las pruebas pasan» todavía marcada."""
+
+    CUERPO = "- [x] Las pruebas pasan\n- [x] La CI está en verde (`aaaaaaa`)\n- [x] He leído el cambio entero"
+    SIN_CADUCADAS = "- [ ] Las pruebas pasan\n- [ ] La CI está en verde\n- [x] He leído el cambio entero"
+
+    def setUp(self):
+        super().setUp()
+        self.lanzar = self.poner(mock.patch.object(casilla_ci, "vigilar_de_fondo"))
+        self.permiso = self.permiso._replace(casilla="La CI está en verde", pruebas=("Las pruebas pasan",), commit=VIEJO)
+
+    def test_al_subir_otro_commit_se_desmarca_con_la_de_la_ci_y_la_de_la_persona_no(self):
+        casilla_ci.guardar_permiso(self.permiso)
+        github = self.con({}, cuerpo=self.CUERPO)
+        casilla_ci.al_subir(self.permiso.raiz, "mejora", NUEVO)
+        self.assertEqual((github.cuerpo, len(github.escrituras)), (self.SIN_CADUCADAS, 1))
+
+    def test_si_falta_la_de_la_ci_desmarca_la_otra_y_lo_dice(self):
+        casilla_ci.guardar_permiso(self.permiso)
+        github = self.con({}, cuerpo="- [x] Las pruebas pasan")
+        with contextlib.redirect_stdout(io.StringIO()) as salida:
+            casilla_ci.al_subir(self.permiso.raiz, "mejora", NUEVO)
+        self.assertEqual(github.cuerpo, "- [ ] Las pruebas pasan")
+        self.assertIn("La CI está en verde", salida.getvalue())
+
+    def test_si_al_subir_no_habia_red_lo_hace_la_vigilancia(self):
+        github = self.con({"headRefOid": NUEVO, "statusCheckRollup": [MAL]}, cuerpo=self.CUERPO)
+        casilla_ci.vigilar(self.permiso, NUEVO)
+        self.assertEqual(github.cuerpo, self.SIN_CADUCADAS)
+
+    def test_si_la_vigilancia_tampoco_puede_lo_intenta_en_la_siguiente_mirada(self):
+        github = self.con({"headRefOid": NUEVO}, cuerpo=self.CUERPO)
+        fallos = iter([casilla_ci.SinGitHub("sin red")])
+
+        def a_veces(argumentos, entrada=None):
+            fallo = entrada and next(fallos, None)
+            if fallo:
+                raise fallo
+            return github(argumentos, entrada)
+
+        self.poner(mock.patch.object(casilla_ci, "_gh", a_veces))
+        casilla_ci.vigilar(self.permiso, NUEVO)
+        self.assertEqual(github.cuerpo, self.SIN_CADUCADAS)
+
+    def test_en_el_commit_publicado_sigue_marcada_aunque_falle_la_ci(self):
+        github = self.con({"statusCheckRollup": [MAL]}, cuerpo=self.CUERPO)
+        casilla_ci.vigilar(self.permiso, VIEJO)
+        self.assertIn("- [x] Las pruebas pasan", github.cuerpo)
+
+    def test_si_la_persona_la_vuelve_a_marcar_no_se_la_quita(self):
+        github = self.con({"headRefOid": NUEVO}, cuerpo=self.CUERPO)
+
+        def la_persona_marca(_):
+            github.cuerpo = github.cuerpo.replace("[ ] Las pruebas", "[x] Las pruebas")
+
+        self.dormir.side_effect = la_persona_marca
+        casilla_ci.vigilar(self.permiso, NUEVO)
+        self.assertIn("- [x] Las pruebas pasan", github.cuerpo)
+
+    def test_sin_casilla_de_la_ci_la_vigilancia_acaba_al_desmarcarla(self):
+        github = self.con({"headRefOid": NUEVO, "statusCheckRollup": [BIEN]}, cuerpo="- [x] Las pruebas pasan")
+        casilla_ci.vigilar(self.permiso._replace(casilla=""), NUEVO)
+        self.assertEqual(github.cuerpo, "- [ ] Las pruebas pasan")
+        self.dormir.assert_not_called()
+
+    def test_el_permiso_se_guarda_entero_y_uno_de_la_version_anterior_sigue_valiendo(self):
+        casilla_ci.guardar_permiso(self.permiso)
+        self.assertEqual(casilla_ci.permisos_de(self.permiso.raiz, "mejora"), [self.permiso])
+        archivo, = (self.casa / ".claude" / "guardrails" / "entregas").glob("*.json")
+        antiguo = {campo: valor for campo, valor in self.permiso._asdict().items() if campo not in ("pruebas", "commit")}
+        archivo.write_text(json.dumps(antiguo), encoding="utf-8")
+        self.assertEqual(casilla_ci.permisos_de(self.permiso.raiz, "mejora"), [self.permiso._replace(pruebas=(), commit="")])
+
+
 if __name__ == "__main__":
     unittest.main()

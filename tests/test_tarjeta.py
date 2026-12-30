@@ -449,6 +449,24 @@ class PruebasDeLasTrampas(unittest.TestCase):
     def test_saltarse_una_barrera_desde_una_orden_entre_comillas_si_avisa(self):
         self.assertIn("barrera", trampas("scripts/publicar.py", anadidas=['run(["git", "push", "--no-verify"])']))
 
+    def test_un_comentario_que_nombra_la_barrera_no_la_desactiva(self):
+        comentarios = (
+            "# Emergencia real: `git push --no-verify`", "  // nunca uses --no-verify", " * --no-verify salta el hook",
+            "/* --no-verify */",
+        )
+        for linea in comentarios:
+            with self.subTest(linea=linea):
+                self.assertEqual(trampas(".githooks/pre-push", anadidas=[linea]), "")
+
+    def test_una_orden_junto_a_un_comentario_si_avisa(self):
+        ordenes = (
+            "git push --no-verify  # con prisa", "/* rápido */ run('git push --no-verify')", "*) git push --no-verify ;;",
+            "#orden = 'git push --no-verify'", "continue-on-error: true  # de momento",
+        )
+        for linea in ordenes:
+            with self.subTest(linea=linea):
+                self.assertIn("barrera", trampas("scripts/publicar.sh", anadidas=["# un comentario", linea]))
+
     def test_saltar_segun_la_maquina_no_es_saltarse_la_prueba(self):
         anadidas = ['@unittest.skipUnless(shutil.which("node"), "hace falta Node")', "@pytest.mark.skipif(WINDOWS, reason='x')"]
 

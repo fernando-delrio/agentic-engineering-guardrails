@@ -221,7 +221,7 @@ class PruebasDeLosDatos(ConEntrega):
     def test_el_riesgo_lo_manda_el_archivo_mas_delicado(self):
         casos = (
             (["README.md", "docs/a.png"], "bajo", 0),
-            (["README.md", "src/total.py"], "medio", 2),
+            (["README.md", "src/total.py"], "medio", 0),
             (["README.md", "src/auth/acceso.py"], "alto", 4),
             (["src/pagos/cobro.py"], "alto", 4),
             (["requirements.txt"], "alto", 4),
@@ -230,6 +230,14 @@ class PruebasDeLosDatos(ConEntrega):
             with self.subTest(rutas=rutas):
                 riesgo = entrega.riesgo_de(self.raiz, rutas)
                 self.assertEqual((riesgo["nivel"], len(riesgo["preguntas"])), (nivel, preguntas))
+
+    def test_un_equipo_puede_pedir_preguntas_tambien_en_riesgo_medio_y_nunca_quitar_las_del_alto(self):
+        casos = (("medio", 2, 4), ("alto", 0, 4), ("bajo", 2, 4), ("nunca", 0, 4), (["medio"], 0, 4))
+        for desde, en_medio, en_alto in casos:
+            with self.subTest(desde=desde):
+                self.escribir(".guardrails/config.json", json.dumps({"entrega": {"preguntar_desde": desde}}))
+                cuantas = [len(entrega.riesgo_de(self.raiz, [ruta])["preguntas"]) for ruta in ("src/total.py", "src/auth/acceso.py")]
+                self.assertEqual(cuantas, [en_medio, en_alto])
 
 
 class PruebasDePublicar(ConEntrega):
@@ -298,8 +306,27 @@ class PruebasDePublicar(ConEntrega):
     def test_una_huella_con_forma_rara_no_abre_otro_archivo(self):
         self.no_publica(self.github, "../../config", "huella")
 
-    def test_sin_casilla_de_la_ci_no_se_guarda_permiso(self):
+    def test_el_permiso_incluye_las_casillas_de_las_pruebas_y_el_commit_en_que_pasaron(self):
+        entrega.publicar(self.raiz, self.proponer().huella)
+        permiso, = casilla_ci.permisos_de(str(self.raiz), "feat/algo")
+        self.assertEqual((permiso.pruebas, permiso.commit), (("All tests pass",), self.git("rev-parse", "HEAD").strip()))
+
+    def test_avisa_si_la_copia_del_proyecto_es_de_otra_version_porque_no_desmarcaria_nada(self):
+        self.assertEqual(entrega.aviso_de_la_copia(self.raiz), "")
+        self.escribir(".githooks/casilla_ci.py", 'VERSION = "0.17.1"\n')
+        self.assertIn(".githooks/casilla_ci.py", entrega.aviso_de_la_copia(self.raiz))
+        self.escribir(".githooks/casilla_ci.py", f'VERSION = "{casilla_ci.VERSION}"\n')
+        self.assertEqual(entrega.aviso_de_la_copia(self.raiz), "")
+
+    def test_sin_casilla_de_la_ci_se_cuida_la_de_las_pruebas_y_no_se_vigila(self):
         entrega.publicar(self.raiz, self.proponer(BORRADOR.replace("- [ ] CI is green\n", "")).huella)
+        permiso, = casilla_ci.permisos_de(str(self.raiz), "feat/algo")
+        self.assertEqual((permiso.casilla, permiso.pruebas), ("", ("All tests pass",)))
+        self.vigilar.assert_not_called()
+
+    def test_sin_casillas_que_cuidar_no_se_guarda_permiso(self):
+        sin_ninguna = "\n".join(linea for linea in BORRADOR.split("\n") if "CI is green" not in linea and "All tests pass" not in linea)
+        entrega.publicar(self.raiz, self.proponer(sin_ninguna).huella)
         self.assertEqual(casilla_ci.permisos_de(str(self.raiz), "feat/algo"), [])
         self.vigilar.assert_not_called()
 

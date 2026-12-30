@@ -59,6 +59,8 @@ QUE_Y_POR_QUE = "¿Qué cambia y por qué?"
 QUE_SE_ROMPE = "¿Qué puede romperse y a quién le afectaría?"
 QUE_LO_DETECTA = "¿Qué prueba fallaría si estuviera mal?"
 COMO_SE_DESHACE = "¿Cómo se deshace?"
+# Con riesgo alto se pregunta siempre. Un equipo que esté aprendiendo puede pedirlo también en el medio.
+PREGUNTAR_DESDE = {BAJO: (BAJO, MEDIO, ALTO), MEDIO: (MEDIO, ALTO), ALTO: (ALTO,)}
 PREGUNTAS = {
     BAJO: [],
     MEDIO: [QUE_Y_POR_QUE, QUE_SE_ROMPE],
@@ -194,11 +196,25 @@ def leer_plantilla(raiz):
     return _saltos_simples(hallada.read_text(encoding="utf-8", errors="replace"))
 
 
+def _ajustes(raiz):
+    propios = tarjeta._configuracion(raiz).get("entrega")
+    if not isinstance(propios, dict):
+        return {}
+    return propios
+
+
 def _casillas_del_proyecto(raiz):
-    propia = tarjeta._configuracion(raiz).get("entrega")
-    if not isinstance(propia, dict) or not isinstance(propia.get("casillas"), list):
+    casillas = _ajustes(raiz).get("casillas")
+    if not isinstance(casillas, list):
         return []
-    return propia["casillas"]
+    return casillas
+
+
+def _preguntas_para(raiz, nivel):
+    desde = str(_ajustes(raiz).get("preguntar_desde"))
+    if nivel not in PREGUNTAR_DESDE.get(desde, PREGUNTAR_DESDE[ALTO]):
+        return []
+    return PREGUNTAS[nivel]
 
 
 def _vale_para(regla, texto):
@@ -258,7 +274,7 @@ def riesgo_de(raiz, rutas):
     delicados = tarjeta._patrones_de_riesgo(raiz)
     por_ruta = {ruta: _nivel_de(ruta, delicados) for ruta in rutas}
     nivel = next((uno for uno in (ALTO, MEDIO) if uno in por_ruta.values()), BAJO)
-    return {"nivel": nivel, "delicados": [ruta for ruta in rutas if por_ruta[ruta] == ALTO], "preguntas": PREGUNTAS[nivel]}
+    return {"nivel": nivel, "delicados": [ruta for ruta in rutas if por_ruta[ruta] == ALTO], "preguntas": _preguntas_para(raiz, nivel)}
 
 
 def _textos(lineas, nivel):
@@ -415,22 +431,31 @@ def _enviar(propuesta):
     return _github(["api", "--hostname", servidor, "-X", metodo, ruta, "--input", "-"], datos)["html_url"]
 
 
-def _cuidar_la_casilla(raiz, propuesta, url):
+def _cuidar_las_casillas(raiz, propuesta, url):
     casillas = leer_casillas(propuesta.cuerpo, _casillas_del_proyecto(raiz))
-    de_la_ci = next((una["texto"] for una in casillas if una["demuestra"] == CI), None)
-    if not de_la_ci:
+    de_la_ci = next((una["texto"] for una in casillas if una["demuestra"] == CI), "")
+    de_las_pruebas = tuple(una["texto"] for una in casillas if una["demuestra"] == PRUEBAS)
+    if not de_la_ci and not de_las_pruebas:
         return
     rama = propuesta.rama.split(":", 1)[1]
-    casilla_ci.guardar_permiso(casilla_ci.Permiso(url, de_la_ci, str(raiz), rama))
-    casilla_ci.vigilar_de_fondo(raiz, rama, propuesta.commit)
+    casilla_ci.guardar_permiso(casilla_ci.Permiso(url, de_la_ci, str(raiz), rama, de_las_pruebas, propuesta.commit))
+    if de_la_ci:
+        casilla_ci.vigilar_de_fondo(raiz, rama, propuesta.commit)
 
 
 def publicar(raiz, huella):
     propuesta = leer_propuesta(raiz, huella)
     _comprobar_que_sigue_igual(raiz, propuesta, situar(raiz))
     url = _enviar(propuesta)
-    _cuidar_la_casilla(raiz, propuesta, url)
+    _cuidar_las_casillas(raiz, propuesta, url)
     return url
+
+
+def aviso_de_la_copia(raiz):
+    copia = Path(raiz) / ".githooks" / "casilla_ci.py"
+    if not copia.is_file() or f'VERSION = "{casilla_ci.VERSION}"' in copia.read_text(encoding="utf-8", errors="replace"):
+        return ""
+    return "Ojo: .githooks/casilla_ci.py es de otra versión y al subir otro commit no desmarcaría nada. Cópiala de nuevo del plugin."
 
 
 def _contar_propuesta(resultado):
@@ -456,7 +481,8 @@ def principal():
         return print(json.dumps(reunir_datos(raiz), ensure_ascii=False, indent=2))
     if argumentos.proponer:
         return print(_contar_propuesta(proponer(raiz)))
-    return print(publicar(raiz, argumentos.publicar))
+    print(publicar(raiz, argumentos.publicar))
+    return print(aviso_de_la_copia(raiz), end="")
 
 
 if __name__ == "__main__":

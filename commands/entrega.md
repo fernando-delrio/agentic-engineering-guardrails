@@ -1,5 +1,5 @@
 ---
-description: Prepara el mensaje del pull request con la plantilla del proyecto y cada casilla unida a su prueba. Lo publica solo si la persona aprueba ese texto exacto, y después mantiene al día la casilla de la CI.
+description: Prepara el mensaje del pull request con la plantilla del proyecto y cada casilla unida a su prueba. Lo publica solo si la persona aprueba ese texto exacto, y después mantiene al día las casillas de la CI y de las pruebas.
 argument-hint: "[qué quieres destacar en el mensaje]"
 ---
 
@@ -17,9 +17,9 @@ Salen de git, del registro de pruebas y de GitHub. `texto` es la plantilla del p
 
 Si `ojo` o `sin_comprobar` traen algo que se puede resolver ahora (pasar las pruebas, por ejemplo), dilo y pregunta si lo haces antes de seguir. Las pruebas se registran cuando se ejecutan sin tubería ni `||` detrás.
 
-## 2. Prueba de comprensión
+## 2. Preguntas, solo si el riesgo lo pide
 
-Si `riesgo.preguntas` no está vacío, hazlas **todas en un solo mensaje** y espera. Compara la respuesta con el diff y explica solo lo que falte o esté mal, con el archivo. No pongas nota, no la guardes y no bloquees: si la persona prefiere seguir, se sigue.
+Si `riesgo.preguntas` está vacío, **no preguntes nada**: sigue. Si no, hazlas **todas en un solo mensaje** y espera. Compara la respuesta con el diff y explica solo lo que falte o esté mal, con el archivo. No pongas nota, no la guardes y no bloquees: si la persona prefiere seguir, se sigue.
 
 ## 3. Escribe el borrador en la ruta `borrador`
 
@@ -36,16 +36,20 @@ Si `riesgo.preguntas` no está vacío, hazlas **todas en un solo mensaje** y esp
 python "${CLAUDE_PLUGIN_ROOT}/scripts/entrega.py" --proponer
 ```
 
-Pega la salida entera. Si dice «Marcada sin prueba», pregúntale a la persona por esas casillas. Si pide cambios, edita el borrador y vuelve a proponer: la huella cambia.
+Pega la salida entera. Con riesgo medio y sin preguntas, añade dos líneas tuyas sacadas del diff: **qué cambia** y **qué puede romperse y a quién**. Es lo que la persona necesita para decidir.
 
-## 5. Publica, solo si te lo pide
+Párate aquí solo si dice «Marcada sin prueba» (pregunta por esas casillas) o si la rama no está subida (la sube la persona).
 
-La rama la sube la persona antes. Después:
+## 5. Publica, con una sola parada
+
+No preguntes «¿lo publico?»: la parada es la del hook. Lanza a continuación:
 
 ```bash
 python "${CLAUDE_PLUGIN_ROOT}/scripts/entrega.py" --publicar HUELLA
 ```
 
-El hook la para y le enseña el mensaje exacto. Pídele que escriba `aprobar` con la huella que le salga y repite la misma orden. Al terminar, da la dirección del PR y di que la casilla de la CI se marcará sola cuando pase.
+El hook la para y le enseña el mensaje exacto. Pídele que escriba `aprobar` con la huella que le salga y repite la misma orden. Si en vez de eso pide cambios, edita el borrador y vuelve al paso 4: la huella cambia.
+
+Al terminar, da la dirección del PR, los avisos que salgan, y di que la casilla de la CI se marcará sola cuando pase.
 
 No uses `gh pr create`, `gh pr edit` ni otro camino para publicar.

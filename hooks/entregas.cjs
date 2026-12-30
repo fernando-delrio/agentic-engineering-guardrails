@@ -20,7 +20,7 @@ const MAX_CARACTERES = 12000
 // Todo menos el salto de línea: con los demás, lo que se ve al aprobar no sería lo que se publica.
 const INVISIBLES = /[^\P{C}\n\r\t]/gu
 const LO_QUE_SE_APRUEBA =
-  'Al aprobarlo se publica este mensaje y se autoriza a mantener al día la casilla de la CI de ese PR hasta que se fusione.'
+  'Al aprobarlo se publica este mensaje y se autoriza a mantener al día la casilla de la CI de ese PR, y a desmarcar la de las pruebas si subes otro commit, hasta que se fusione.'
 
 const soloLee = (texto) => SOLO_LEEN.test(texto.split(' ')[0]) && !SUSTITUCION.test(texto)
 

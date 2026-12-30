@@ -1,5 +1,17 @@
 # Cambios
 
+## 0.17.2 — 30/12/2026 (en desarrollo)
+
+Lo que enseñó la primera entrega en un pull request real.
+
+- **«Las pruebas pasan» se quedaba marcada con las pruebas en rojo.** Al subir otro commit solo se desmarcaba la casilla de la CI. Ahora se desmarcan las dos; las que marca la persona no se tocan. Si no hay red al subir, lo hace la vigilancia después.
+- **También sin casilla de la CI:** antes, un PR que solo tuviera la de las pruebas no se cuidaba.
+- **Una sola parada en el código corriente.** Las dos preguntas previas pasan a ser dos líneas junto al mensaje que ya hay que aprobar, y el agente deja de preguntar «¿lo publico?» antes de la parada del hook. Con riesgo alto siguen las cuatro preguntas. `entrega.preguntar_desde: "medio"` las recupera para el riesgo medio.
+- **La tarjeta avisaba de una barrera desactivada por un comentario que la nombraba.** Una línea que solo es comentario ya no cuenta; una orden con un comentario al lado, sí.
+- **Hay que copiar otra vez `casilla_ci.py` y `tarjeta.py` en `.githooks/`.** La copia anterior no entiende el permiso nuevo y no desmarcaría nada: al publicar se avisa.
+- **Pruebas que cambian:** el riesgo medio esperaba dos preguntas y ahora ninguna, por decisión de diseño. La de «sin casilla de la CI no se guarda permiso» pasa a exigir que no haya ninguna que cuidar.
+- **Sin comprobar:** el arreglo de la casilla de las pruebas no se ha repetido en un PR real, no lo ha revisado otro agente y la suite con modelo no se ha repetido.
+
 ## 0.17.1 — 30/12/2026 (en desarrollo)
 
 Lo que encontró una revisión independiente de la 0.16 y la 0.17: 12 fallos, cada uno con su prueba en rojo antes del arreglo.

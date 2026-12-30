@@ -242,6 +242,7 @@ class PruebasDePublicarUnaEntrega(ConHooks):
         self.assertIn("Título: feat: algo\nDestino: github.com/equipo/tienda", respuesta["systemMessage"])
         self.assertIn("- [ ] CI is green", respuesta["systemMessage"])
         self.assertIn("mantener al día la casilla de la CI", respuesta["systemMessage"])
+        self.assertIn("desmarcar la de las pruebas", respuesta["systemMessage"])
 
     def test_aprobada_publica_una_vez(self):
         self.intentar(self.orden())

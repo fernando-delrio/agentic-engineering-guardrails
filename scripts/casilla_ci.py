@@ -1,7 +1,8 @@
 """La casilla de la CI de un pull request: marcada solo si la CI está en verde en su último commit.
 
-Actúa solo en los PR que la persona aprobó con /guardrails:entrega, y solo cambia esa línea.
-Es autocontenida porque montar-guardarrailes la copia en .githooks/: el pre-push la desmarca al subir otro commit.
+Al subir otro commit desmarca también las de las pruebas: las del registro pasaron en el commit anterior.
+Actúa solo en los PR que la persona aprobó con /guardrails:entrega, y solo cambia esas líneas.
+Es autocontenida porque montar-guardarrailes la copia en .githooks/: el pre-push la llama en cada subida.
 
 Uso: python casilla_ci.py (--al-subir | --vigilar) --rama RAMA --commit SHA [--raiz RUTA]
 """
@@ -19,7 +20,7 @@ import time
 from pathlib import Path
 from typing import NamedTuple
 
-VERSION = "0.17.1"
+VERSION = "0.17.2"
 
 VERDE, ROJA, PENDIENTE, SIN_DATOS = "verde", "roja", "pendiente", "sin_datos"
 ACABADAS_BIEN = ("SUCCESS", "NEUTRAL", "SKIPPED")
@@ -54,6 +55,8 @@ class Permiso(NamedTuple):
     casilla: str
     raiz: str
     rama: str
+    pruebas: tuple = ()
+    commit: str = ""
 
 
 def _gh(argumentos, entrada=None, segundos=SEGUNDOS_POR_LLAMADA):
@@ -176,6 +179,16 @@ def cuerpo_desmarcado(cuerpo, casilla):
     return _reescribir(lineas, casilla, (" ", ""))
 
 
+def _sin_lo_caducado(cuerpo, permiso):
+    """El mensaje sin lo que solo valía para el commit anterior, y las casillas que ya no encuentra."""
+    faltan = []
+    for casilla in filter(None, (permiso.casilla, *permiso.pruebas)):
+        nuevo = cuerpo_desmarcado(cuerpo, casilla)
+        faltan += [casilla] * (nuevo is None)
+        cuerpo = nuevo or cuerpo
+    return cuerpo, faltan
+
+
 def _dejar(permiso, leido, nuevo):
     if nuevo is None or nuevo == leido["body"]:
         return
@@ -186,10 +199,10 @@ def desmarcar(permiso):
     leido = leer_pr(permiso.url)
     if leido["state"] == FUSIONADO:
         return olvidar(permiso)
-    nuevo = cuerpo_desmarcado(leido["body"], permiso.casilla)
-    if nuevo is None:
-        raise SinCasilla("ya no está en el mensaje")
-    return _dejar(permiso, leido, nuevo)
+    nuevo, faltan = _sin_lo_caducado(leido["body"], permiso)
+    _dejar(permiso, leido, nuevo)
+    if faltan:
+        raise SinCasilla(f"ya no está en el mensaje: {', '.join(faltan)}")
 
 
 def _mirar(permiso):
@@ -240,6 +253,17 @@ def _atender_sin_cortar(permiso, antes, ahora):
         return False
 
 
+def _desmarcar_sin_cortar(permiso):
+    """Dice si ya no queda nada que desmarcar: sin red, se vuelve a intentar en la siguiente mirada."""
+    try:  # norma: permitir try -- la espera sigue aunque falle la red o alguien haya quitado la casilla
+        desmarcar(permiso)
+    except SinGitHub:
+        return False
+    except SinCasilla:
+        return True
+    return True
+
+
 def _miradas(permiso):
     yield _mirar(permiso)
     for _ in range(SEGUNDOS_MAXIMOS // SEGUNDOS_ENTRE_MIRADAS):
@@ -249,9 +273,16 @@ def _miradas(permiso):
 
 def vigilar(permiso, commit):
     antes, ha_llegado = None, False
+    # Una sola vez: si después la persona las vuelve a marcar, es cosa suya.
+    estan_al_dia = not permiso.pruebas or commit == permiso.commit
     for ahora in filter(None, _miradas(permiso)):
         # Hasta que GitHub no tenga el commit que se está subiendo, lo que enseña es la CI del anterior.
         ha_llegado = ha_llegado or ahora["headRefOid"] == commit or ahora["state"] != ABIERTO
+        if ha_llegado and not estan_al_dia:
+            estan_al_dia = _desmarcar_sin_cortar(permiso)
+            ahora = _mirar(permiso) or ahora
+        if estan_al_dia and not permiso.casilla:
+            return
         if ha_llegado and _atender_sin_cortar(permiso, antes, ahora):
             return
         antes = ahora
@@ -279,8 +310,10 @@ def olvidar(permiso):
 
 def _leer_permiso(archivo):
     try:  # norma: permitir try -- un permiso estropeado no vale, y no puede parar una subida
-        permiso = Permiso(**json.loads(archivo.read_text(encoding="utf-8")))
-        es_valido = all(isinstance(campo, str) for campo in permiso) and URL_DE_UN_PR.fullmatch(permiso.url)
+        leido = json.loads(archivo.read_text(encoding="utf-8"))
+        permiso = Permiso(**{**leido, "pruebas": tuple(leido.get("pruebas", ()))})
+        textos = (*permiso._replace(pruebas=""), *permiso.pruebas)
+        es_valido = all(isinstance(campo, str) for campo in textos) and URL_DE_UN_PR.fullmatch(permiso.url)
     except (OSError, ValueError, TypeError):
         return None
     if not es_valido:
@@ -320,7 +353,7 @@ def _desmarcar_y_contarlo(permiso):
     try:  # norma: permitir try -- la red nunca bloquea una subida
         desmarcar(permiso)
     except (SinGitHub, SinCasilla) as fallo:
-        print(f"guardrails: no se ha podido desmarcar «{permiso.casilla}» ({fallo})")
+        print(f"guardrails: no se ha podido desmarcar una casilla del PR ({fallo})")
 
 
 def _vigilar_todos(raiz, rama, commit):
