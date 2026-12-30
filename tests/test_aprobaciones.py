@@ -266,6 +266,19 @@ class PruebasDePublicarUnaEntrega(ConHooks):
             with self.subTest(orden=orden):
                 self.assertTrue(self.esta_bloqueada(self.intentar(orden)))
 
+    def test_partirla_envolverla_o_repartirla_tambien_pide_aprobacion(self):
+        for orden in (
+            f"python scripts/entrega.py \\\n  --publicar {self.huella}",
+            f"python scripts/entrega.py \\\r\n  --publicar {self.huella}",
+            f"python scripts/entrega.py `\n  --publicar {self.huella}",
+            f"python scripts/entrega.py --pu\\\nblicar {self.huella}",
+            f'echo "$(python scripts/entrega.py --publicar {self.huella})"',
+            f"cat <(python scripts/entrega.py --publicar {self.huella})",
+            f"f=scripts/entrega.py; python $f --publicar {self.huella}",
+        ):
+            with self.subTest(orden=orden):
+                self.assertTrue(self.esta_bloqueada(self.intentar(orden)))
+
     def test_dos_publicaciones_en_una_orden_no_se_aprueban_enseñando_solo_una(self):
         otra = self.guardar(self.MENSAJE.replace("algo", "otra cosa"))
         for orden in (f"{self.orden()} && {self.orden(otra)}", f"{self.orden()} --publicar {otra}", f"{self.orden()} --publicar=\"{otra}\""):

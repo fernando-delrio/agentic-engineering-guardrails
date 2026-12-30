@@ -81,8 +81,10 @@ cuidar_casilla() {
   local python
   [ -f "$CASILLA" ] || return
   for python in python python3; do
-    command -v "$python" >/dev/null && { "$python" "$CASILLA" --al-subir --raiz "$RAIZ" --rama "$1" --commit "$2"; return; }
+    command -v "$python" >/dev/null || continue
+    "$python" "$CASILLA" --al-subir --raiz "$RAIZ" --rama "$1" --commit "$2" && return
   done
+  echo "guardrails: no se ha podido poner al día la casilla de la CI" >&2
 }
 
 ensenar_tarjetas() {

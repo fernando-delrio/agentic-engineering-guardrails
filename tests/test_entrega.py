@@ -150,6 +150,26 @@ class PruebasDeLasCasillas(ConEntrega):
         self.assertIn("```md\n- [x] CI is green\n```", self.cuerpo(self.proponer(texto)))
 
 
+    def test_lo_que_github_no_pinta_como_codigo_no_esconde_casillas(self):
+        for texto in ("```npm test``` pasa\n", "~~~\n```\n~~~\n", "```\n~~~\n```\n"):
+            with self.subTest(texto=texto):
+                propuesta = self.proponer(BORRADOR.replace("## Checklist\n", "## Checklist\n" + texto).replace("[ ] CI", "[x] CI"))
+                self.assertIn("- [ ] CI is green", self.cuerpo(propuesta))
+
+    def test_una_marca_rara_dentro_de_un_bloque_de_codigo_vale(self):
+        self.assertIn("- - [x] ejemplo", self.cuerpo(self.proponer(BORRADOR + "```md\n- - [x] ejemplo\n```\n")))
+
+    def test_las_listas_numeradas_y_las_citas_tambien_son_casillas(self):
+        propuesta = self.proponer(BORRADOR + "1. [x] CI is green\n> - [x] Probado en el móvil\n")
+        self.assertIn("1. [ ] CI is green", self.cuerpo(propuesta))
+        self.assertIn("Probado en el móvil", propuesta.sin_prueba)
+
+    def test_lo_marcado_sin_prueba_va_en_el_texto_que_se_aprueba(self):
+        propuesta = self.proponer(BORRADOR.replace("[ ] I read", "[x] I read"))
+        cabecera = entrega.ruta_de_la_propuesta(self.raiz, propuesta.huella).read_text(encoding="utf-8").split("\n\n")[0]
+        self.assertIn("Marcado sin prueba: I read", cabecera)
+
+
 class PruebasDeLoQueNoSePropone(ConEntrega):
     def rechaza(self, texto, motivo):
         with self.assertRaises(SystemExit) as caso:
@@ -169,6 +189,9 @@ class PruebasDeLoQueNoSePropone(ConEntrega):
 
     def test_con_caracteres_que_la_persona_no_veria(self):
         self.rechaza(BORRADOR + "hola\u202eadios", "invisibles")
+
+    def test_con_una_marca_que_no_se_sabe_leer(self):
+        self.rechaza(BORRADOR + "- - [x] CI is green\n", "casilla")
 
     def test_sin_borrador(self):
         with self.assertRaises(SystemExit):
@@ -231,6 +254,15 @@ class PruebasDePublicar(ConEntrega):
         huella = self.proponer().huella
         github.abiertos = [{**abierto, "body": "editado"}]
         self.no_publica(github, huella, "ha cambiado")
+
+    def test_cambiar_el_titulo_o_desmarcar_las_pruebas_tambien_es_editarlo(self):
+        abierto = {"url": URL, "title": "t", "body": "- [x] All tests pass", "headRepositoryOwner": {"login": "ana"}}
+        for cambio in ({"title": "otro"}, {"body": "- [ ] All tests pass"}):
+            with self.subTest(cambio=cambio):
+                github = self.con_github(abiertos=[abierto])
+                huella = self.proponer().huella
+                github.abiertos = [{**abierto, **cambio}]
+                self.no_publica(github, huella, "ha cambiado")
 
     def test_que_la_ci_marque_su_casilla_no_cuenta_como_una_edicion(self):
         abierto = {"url": URL, "title": "t", "body": "- [ ] CI is green", "headRepositoryOwner": {"login": "ana"}}

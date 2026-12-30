@@ -78,6 +78,18 @@ class PruebasDeLasCI(unittest.TestCase):
         self.assertNotRegex(texto, r"npm (install|i)\b")
         self.assertEqual(texto.count("npm ci"), texto.count("npm ci --ignore-scripts"))
 
+    def test_en_main_no_se_cancela_ninguna_ejecucion(self):
+        for texto in self.en_cada(COMPLETAS):
+            self.assertIn("cancel-in-progress: ${{ github.event_name == 'pull_request' }}", texto)
+            self.assertIn("github.event.pull_request.number || github.sha", texto)
+
+    def test_un_fallo_a_mitad_de_una_tuberia_no_pasa(self):
+        for nombre in ("ci_node.yml", "ci_python.yml"):
+            self.assertIn("\ndefaults:\n  run:\n    shell: bash\n", leer(PLANTILLAS / nombre))
+
+    def test_ruff_respeta_lo_excluido(self):
+        self.assertIn("ruff format --check --force-exclude --", leer(PLANTILLAS / "ci_python.yml"))
+
     def test_cada_trabajo_tiene_un_limite_de_tiempo(self):
         for texto in self.en_cada(COMPLETAS):
             self.assertEqual(texto.count("timeout-minutes:"), len(trabajos_de(texto)))

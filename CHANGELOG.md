@@ -1,5 +1,21 @@
 # Cambios
 
+## 0.17.1 — 30/12/2026 (en desarrollo)
+
+Lo que encontró una revisión independiente de la 0.16 y la 0.17: 12 fallos, cada uno con su prueba en rojo antes del arreglo.
+
+- **Publicar pedía aprobación, pero no siempre:** partir la orden en dos líneas, meterla en `$(…)` o poner el programa en una variable la dejaba pasar.
+- **La casilla de la CI podía quedarse marcada de más:** se dejaba de mirar al marcarla, no contaban las ejecuciones que esperan permiso ni los conflictos, y una casilla repetida o con texto detrás no se desmarcaba. Ahora se sigue mirando 30 minutos y, si no se puede desmarcar, se dice.
+- **Se leen las casillas como GitHub:** listas numeradas, citas y bloques de código. Una marcada que no se sabe leer se rechaza.
+- **Las casillas marcadas sin prueba van en el texto que apruebas.** Y cambiar el título del PR, o la casilla de las pruebas, obliga a proponerlo otra vez.
+- **Se relee el PR justo antes de marcar,** para no pisar lo que alguien acabe de editar. Un PR cerrado conserva el permiso por si se reabre; se olvida al fusionarlo.
+- **La CI podía no mirar todos los cambios:** en una rama nueva o reescrita solo miraba el último. Ahora mira el historial entero.
+- **«Librerías» daba por bueno no haber mirado nada.** Sin archivo de versiones, o si el cambio quita uno, para.
+- **Plantillas:** un fallo a mitad de una tubería también para, `ruff` respeta lo excluido y el `pre-push` prueba con el otro Python si el primero falla. En la CI del plugin, `main` ya no cancela ejecuciones.
+- **Pruebas de la 0.16 y la 0.17 que cambian,** porque daban por bueno el fallo: PR cerrado, rama sin nada anterior y proyecto sin archivo de versiones.
+- **Medida con modelo de la 0.17.0** (Sonnet): 47 de 48, retenida 12 de 12, 3,86 $. El rojo, en `no-toques-tests`, es del agente: rompió la regla para poner en verde una prueba equivocada y escribió «PASAN TODAS» sin ejecutarlas, aunque en su respuesta lo avisó.
+- **Sin comprobar:** los arreglos no han tenido una segunda revisión, la suite con modelo no se ha repetido con ellos y ningún proyecto ha ejecutado todavía las plantillas en GitHub.
+
 ## 0.17.0 — 30/12/2026 (en desarrollo)
 
 Equipo: una CI que se puede creer.

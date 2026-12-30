@@ -57,6 +57,12 @@ class PruebasDelPrePush(unittest.TestCase):
         proceso = subprocess.run(orden, capture_output=True, encoding="utf-8", errors="replace", timeout=120)
         return proceso.returncode, proceso.stdout + proceso.stderr
 
+    def test_si_un_python_falla_la_casilla_se_intenta_con_el_otro(self):
+        texto = PLANTILLA.read_text(encoding="utf-8")
+        funcion = texto.split("cuidar_casilla() {", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn('--commit "$2" && return', funcion)
+        self.assertIn("no se ha podido poner al día la casilla", funcion)
+
     def test_en_una_rama_que_no_es_main_enseña_la_tarjeta_y_sube(self):
         codigo, salida = self.subir("rama")
 

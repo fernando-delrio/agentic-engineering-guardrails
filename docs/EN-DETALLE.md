@@ -153,7 +153,7 @@ Una casilla marcada en un pull request es una afirmación. `/guardrails:entrega`
 | La CI («CI is green») | Han terminado bien todas las comprobaciones del último commit. Se anota el commit al lado |
 | Tú (el resto) | Solo si la marcas tú. Ante la duda, o con dos afirmaciones en una, es tuya |
 
-Tú apruebas el texto exacto, que el hook te enseña sacado del archivo y no de lo que cuente el agente. Esa aprobación incluye mantener al día una sola línea, la de la CI, hasta que el PR se cierre: **al subir otro commit se desmarca** y vuelve a marcarse si la CI pasa. El `pre-push` lo hace con su copia de `casilla_ci.py`.
+Tú apruebas el texto exacto, que el hook te enseña sacado del archivo y no de lo que cuente el agente. Esa aprobación incluye mantener al día una sola línea, la de la CI, hasta que el PR se fusione: **al subir otro commit se desmarca** y vuelve a marcarse si la CI pasa. El `pre-push` lo hace con su copia de `casilla_ci.py`.
 
 **Según el riesgo.** Solo documentación o imágenes: nada más. Código corriente: dos preguntas para comprobar que sabes qué estás subiendo. Accesos, pagos, migraciones, secretos, dependencias o CI: cuatro. Las rutas delicadas son las de la tarjeta (`rutas_de_riesgo`).
 
@@ -163,7 +163,7 @@ Tú apruebas el texto exacto, que el hook te enseña sacado del archivo y no de 
 { "entrega": { "casillas": [{ "contiene": "added or updated", "demuestra": "pruebas" }] } }
 ```
 
-**Hasta dónde llega:** si subes sin el `pre-push` (desde la web u otro ordenador), la casilla no se entera hasta la siguiente subida o entrega. La espera a la CI dura 30 minutos y se corta si apagas el ordenador. Que una casilla sea verdad dice que esa comprobación pasó en ese commit, no que el cambio sea bueno. El agente usa tu cuenta de GitHub: un script retorcido podría editar el PR por otro camino.
+**Hasta dónde llega:** si subes sin el `pre-push` (desde la web u otro ordenador), la casilla no se entera hasta la siguiente subida o entrega. Después de cada subida se mira la CI durante 30 minutos, también con la casilla ya marcada, por si una comprobación llega tarde o se relanza; se corta si apagas el ordenador, y lo que cambie después no se ve. Con conflictos o con ejecuciones que esperan permiso no se marca. Que una casilla sea verdad dice que esa comprobación pasó en ese commit, no que el cambio sea bueno. El agente usa tu cuenta de GitHub: un script retorcido podría editar el PR por otro camino.
 
 ## La CI: que el verde signifique algo
 
@@ -182,7 +182,7 @@ En GitHub marcas como obligatorio **solo «Listo»**. Ese trabajo deja también 
 
 **Por dentro:** permisos de solo lectura, acciones fijadas por commit, descargas con su suma comprobada, `npm ci --ignore-scripts` y ningún título ni nombre de rama dentro de una orden.
 
-**Hasta dónde llega:** un PR puede cambiar la propia CI; la tarjeta lo marca como riesgo, pero lo tiene que ver una persona. Una clave que llega a la CI ya está publicada: hay que cambiarla. La primera vez que hay archivo de versiones, los fallos de las librerías se cuentan sin parar. Las versiones de `gitleaks` y `osv-scanner` se suben a mano.
+**Hasta dónde llega:** un PR puede cambiar la propia CI; la tarjeta lo marca como riesgo, pero lo tiene que ver una persona. Una clave que llega a la CI ya está publicada: hay que cambiarla. Sin archivo de versiones, «Librerías» para: o lo subes o quitas ese trabajo. La primera vez que lo hay, sus fallos se cuentan sin parar. En una rama nueva o reescrita no hay con qué comparar y se mira el historial entero. Las versiones de `gitleaks` y `osv-scanner` se suben a mano.
 
 ## Quién prueba al arnés
 

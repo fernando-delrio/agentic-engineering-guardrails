@@ -48,9 +48,10 @@ FRASES = (
         r"(all )?(the )?tests? (are )?pass(es|ing|ed)?|`(npm|pnpm|yarn) test` pass(es|ing)?|`pytest` pass(es|ing)?"
         r"|(todas )?(las pruebas|los tests) (pasan|en verde)", re.IGNORECASE)),
 )
-CASILLA = re.compile(r"^([ \t]*[-*+][ \t]+)\[([ xX])\][ \t]+(.+?)[ \t]*$")
+# Una lista dentro de otra en la misma línea: GitHub la pinta marcada y aquí no se sabría qué la demuestra.
+CASILLA_RARA = re.compile(r"^(?:[ \t]*(?:>|[-*+][ \t]|\d{1,9}[.)][ \t]))+[ \t]*\[[xX]\](?:[ \t]|$)")
 COMMIT_ANOTADO = re.compile(r" \(`[0-9a-f]+`\)$")
-VALLA = re.compile(r"^[ \t]*(```|~~~)")
+NINGUNA = "ninguna"
 
 BAJO, MEDIO, ALTO = "bajo", "medio", "alto"
 SIN_RIESGO = ("*.md", "*.txt", "*.png", "*.jpg", "*.jpeg", "*.gif", "*.svg", "*.webp", "docs/*")
@@ -97,6 +98,7 @@ class Propuesta(NamedTuple):
     commit: str
     pr: str
     anterior: str
+    sin_prueba: str
     cuerpo: str
 
 
@@ -214,23 +216,12 @@ def quien_demuestra(texto, propias):
     return next((quien for quien, patron in FRASES if patron.fullmatch(frase)), PERSONA)
 
 
-def _lineas_con_casillas(cuerpo):
-    """Cada línea con su casilla, o None si no la tiene o está dentro de un bloque de código."""
-    dentro = False
-    for linea in cuerpo.split("\n"):
-        dentro = dentro != bool(VALLA.match(linea))
-        if dentro:
-            yield linea, None
-            continue
-        yield linea, CASILLA.match(linea)
-
-
 def _texto_de(casilla):
     return COMMIT_ANOTADO.sub("", casilla[3])
 
 
 def leer_casillas(cuerpo, propias):
-    halladas = [casilla for _, casilla in _lineas_con_casillas(cuerpo) if casilla]
+    halladas = [casilla for _, casilla in casilla_ci.lineas_con_casillas(cuerpo) if casilla]
     return [
         {"texto": _texto_de(una), "marcada": una[2] != " ", "demuestra": quien_demuestra(_texto_de(una), propias)} for una in halladas
     ]
@@ -248,7 +239,7 @@ def _con_sus_marcas(cuerpo, propias, han_pasado):
         texto = _texto_de(casilla)
         return f"{casilla[1]}[{_marca_de(casilla, quien_demuestra(texto, propias), han_pasado)}] {texto}"
 
-    return "\n".join(linea_final(linea, casilla) for linea, casilla in _lineas_con_casillas(cuerpo))
+    return "\n".join(linea_final(linea, casilla) for linea, casilla in casilla_ci.lineas_con_casillas(cuerpo))
 
 
 def _coincide(ruta, patrones):
@@ -327,6 +318,10 @@ def _leer_borrador(raiz, rama):
     return titulo.strip(), cuerpo.strip("\n") + "\n"
 
 
+def _es_una_casilla_rara(linea):
+    return bool(CASILLA_RARA.match(linea)) and not casilla_ci.CASILLA.match(linea)
+
+
 def _revisar(titulo, cuerpo):
     todo = f"{titulo}\n{cuerpo}"
     hallado = next((nombre for nombre, patron in NO_DEBE_SALIR if patron.search(todo)), None)
@@ -334,6 +329,8 @@ def _revisar(titulo, cuerpo):
         raise SystemExit(f"entrega: el mensaje lleva {hallado}, y eso no debe salir")
     if INVISIBLES.search(todo):
         raise SystemExit("entrega: el mensaje lleva caracteres invisibles que la persona no vería al aprobarlo")
+    if any(_es_una_casilla_rara(linea) for linea, es_codigo in casilla_ci.lineas_con_su_sitio(cuerpo) if not es_codigo):
+        raise SystemExit("entrega: hay una casilla marcada que no se sabe leer; escríbela como «- [ ] texto»")
     if not APARTADO_SIN_PROBAR.search(cuerpo):
         raise SystemExit("entrega: falta el apartado de lo que queda sin probar («## Sin probar», «## Not tested»)")
 
@@ -342,15 +339,25 @@ def _huella_de(texto):
     return hashlib.sha256(texto.encode("utf-8")).hexdigest()[:LARGO_DE_LA_HUELLA]
 
 
-def _huella_del_cuerpo(cuerpo, propias):
-    # La casilla de la CI cambia sola: no cuenta como una edición de otra persona.
-    return _huella_de(_con_sus_marcas(cuerpo, [*propias], han_pasado=False))
+def _sin_la_marca_de_la_ci(cuerpo, propias):
+    def linea_final(linea, casilla):
+        if not casilla or quien_demuestra(_texto_de(casilla), propias) != CI:
+            return linea
+        return f"{casilla[1]}[ ] {_texto_de(casilla)}"
+
+    return "\n".join(linea_final(linea, casilla) for linea, casilla in casilla_ci.lineas_con_casillas(cuerpo))
+
+
+def _huella_de_lo_publicado(abierto, propias):
+    # La casilla de la CI cambia sola: no cuenta como una edición de otra persona. Todo lo demás, sí.
+    return _huella_de(f"{abierto.titulo}\n{_sin_la_marca_de_la_ci(abierto.cuerpo, propias)}")
 
 
 def _como_texto(propuesta):
     cabeceras = (
         ("Título", propuesta.titulo), ("Destino", propuesta.destino), ("Base", propuesta.base), ("Rama", propuesta.rama),
         ("Commit", propuesta.commit), ("PR", propuesta.pr), ("Texto anterior", propuesta.anterior),
+        ("Marcado sin prueba", propuesta.sin_prueba),
     )
     return "\n".join(f"{nombre}: {valor}" for nombre, valor in cabeceras) + "\n\n" + propuesta.cuerpo
 
@@ -369,7 +376,7 @@ def leer_propuesta(raiz, huella):
 def _anterior_de(abierto, propias):
     if not abierto:
         return SIN_PR, SIN_CUERPO
-    return abierto.url, _huella_del_cuerpo(abierto.cuerpo, propias)
+    return abierto.url, _huella_de_lo_publicado(abierto, propias)
 
 
 def proponer(raiz):
@@ -379,10 +386,11 @@ def proponer(raiz):
     _revisar(titulo, borrador)
     cuerpo = _con_sus_marcas(borrador, propias, tarjeta.han_pasado_todas_las_pruebas(raiz, lugar.rango))
     pr, anterior = _anterior_de(pr_abierto(lugar), propias)
-    texto = _como_texto(Propuesta(titulo, lugar.destino, lugar.base, f"{lugar.duenno}:{lugar.rama}", lugar.commit, pr, anterior, cuerpo))
+    sin_prueba = [una["texto"] for una in leer_casillas(cuerpo, propias) if una["marcada"] and una["demuestra"] == PERSONA]
+    marcado, rama = " · ".join(sin_prueba) or NINGUNA, f"{lugar.duenno}:{lugar.rama}"
+    texto = _como_texto(Propuesta(titulo, lugar.destino, lugar.base, rama, lugar.commit, pr, anterior, marcado, cuerpo))
     huella = _huella_de(texto)
     ruta_de_la_propuesta(raiz, huella).write_bytes(texto.encode("utf-8"))
-    sin_prueba = [una["texto"] for una in leer_casillas(cuerpo, propias) if una["marcada"] and una["demuestra"] == PERSONA]
     return Resultado(huella, texto, sin_prueba)
 
 

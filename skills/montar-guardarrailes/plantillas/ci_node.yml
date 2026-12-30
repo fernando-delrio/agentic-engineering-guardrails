@@ -17,9 +17,16 @@ concurrency:
 permissions:
   contents: read
 
+# Con el nombre puesto, GitHub añade pipefail: un fallo a mitad de una tubería también para.
+defaults:
+  run:
+    shell: bash
+
 env:
   # El commit que había antes de la subida; en un pull request se usa la rama de destino.
   ANTERIOR: ${{ github.event_name == 'push' && github.event.before || '' }}
+  EVENTO: ${{ github.event_name }}
+  PRINCIPAL: ${{ github.event.repository.default_branch }}
   # AJUSTAR: valores de mentira para lo que la aplicación exija al compilar o probar. Nunca claves de verdad.
   # JWT_SECRET: solo-para-la-ci
 
@@ -137,8 +144,8 @@ jobs:
       # Solo los commits del cambio. Una excepción va en .gitleaksignore, donde se ve; el comentario gitleaks:allow no vale.
       - name: El cambio no añade ninguna clave
         run: |
-          base="$(python3 .githooks/barreras_ci.py --base)"
-          "$RUNNER_TEMP/gitleaks" git --redact --verbose --no-banner --no-color --ignore-gitleaks-allow --log-opts="$base..HEAD" . || {
+          rango="$(python3 .githooks/barreras_ci.py --rango)"
+          "$RUNNER_TEMP/gitleaks" git --redact --verbose --no-banner --no-color --ignore-gitleaks-allow --log-opts="$rango" . || {
             echo "::error::Hay algo con forma de clave. Si es de verdad, ya está publicada: cámbiala en su servicio, no basta con borrarla."
             exit 1
           }

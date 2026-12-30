@@ -2,24 +2,26 @@
 
 Se copia en .githooks/ junto a tarjeta.py, que necesita al lado. Solo biblioteca estándar.
 
-Uso: python barreras_ci.py (--base | --librerias OSV_SCANNER | --listo | --resumen BASE) [--raiz RUTA]
-De la CI lee ANTERIOR (el commit que había antes de la subida) y NECESITA (el resultado de cada trabajo).
+Uso: python barreras_ci.py (--base | --rango | --librerias OSV_SCANNER | --listo | --resumen BASE) [--raiz RUTA]
+De la CI lee EVENTO, ANTERIOR (el commit que había antes de la subida), PRINCIPAL (la rama principal) y NECESITA
+(el resultado de cada trabajo).
 """
 
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import json
 import os
 import subprocess
 import sys
 import tempfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 
 import tarjeta
 
-VERSION = "0.17.0"
+VERSION = "0.17.1"
 
 BIEN = "success"
 CON_PRUEBAS = ("pruebas", "navegador")
@@ -29,6 +31,13 @@ LARGO_DE_UN_COMMIT = 40
 MAX_LINEAS_POR_BLOQUE = 20
 # Con sangría es texto literal: el nombre de un archivo no puede escribir títulos ni enlaces en el resumen.
 LITERAL = "    "
+# El árbol vacío de git: comparar con él es mirarlo todo.
+DESDE_EL_PRINCIPIO = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+VERSIONES_DE_NODE = ("package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb")
+VERSIONES_DE_PYTHON = ("uv.lock", "poetry.lock", "pdm.lock", "Pipfile.lock", "requirements*.txt")
+OTRAS_VERSIONES = ("Cargo.lock", "go.mod", "Gemfile.lock", "composer.lock", "gradle.lockfile", "pom.xml")
+TODAS_LAS_VERSIONES = (*VERSIONES_DE_NODE, *VERSIONES_DE_PYTHON, *OTRAS_VERSIONES)
+VERSIONES_POR_MANIFIESTO = {"package.json": VERSIONES_DE_NODE, "pyproject.toml": VERSIONES_DE_PYTHON, "Pipfile": VERSIONES_DE_PYTHON}
 
 
 class Fallo(NamedTuple):
@@ -36,6 +45,12 @@ class Fallo(NamedTuple):
     version: str
     ids: tuple
     gravedad: str
+
+
+class Subida(NamedTuple):
+    evento: str
+    anterior: str
+    principal: str
 
 
 def _commit(raiz, referencia):
@@ -49,13 +64,39 @@ def _es_un_commit(texto):
     return len(texto) == LARGO_DE_UN_COMMIT and all(letra in "0123456789abcdef" for letra in texto)
 
 
-def base_del_cambio(raiz, anterior):
-    # En un pull request GitHub prepara la fusión: su primer padre es la rama de destino.
-    candidatos = [*filter(_es_un_commit, [anterior]), "HEAD^1"]
-    hallada = next(filter(None, (_commit(raiz, uno) for uno in candidatos)), None)
+def _base_de_un_pull_request(raiz, _):
+    # GitHub prepara la fusión: su primer padre es la rama de destino.
+    hallada = _commit(raiz, "HEAD^1")
     if not hallada:
         raise SystemExit("barreras: no hay un commit anterior con el que comparar (¿falta fetch-depth: 0?)")
     return hallada
+
+
+def _base_de_una_subida(raiz, subida):
+    # Una rama nueva o reescrita no tiene anterior: mirar solo el último commit dejaría fuera los demás.
+    if not _es_un_commit(subida.anterior):
+        return DESDE_EL_PRINCIPIO
+    return _commit(raiz, subida.anterior) or DESDE_EL_PRINCIPIO
+
+
+def _base_a_mano(raiz, subida):
+    comun = tarjeta._lanzar_git(raiz, "merge-base", f"origin/{subida.principal}", "HEAD")
+    if comun.returncode or comun.stdout.strip() == _commit(raiz, "HEAD"):
+        return DESDE_EL_PRINCIPIO
+    return comun.stdout.strip()
+
+
+BASE_POR_EVENTO = {"pull_request": _base_de_un_pull_request, "workflow_dispatch": _base_a_mano}
+
+
+def base_del_cambio(raiz, subida):
+    return BASE_POR_EVENTO.get(subida.evento, _base_de_una_subida)(raiz, subida)
+
+
+def rango_de(base):
+    if base == DESDE_EL_PRINCIPIO:
+        return "HEAD"
+    return f"{base}..HEAD"
 
 
 def _fallos_de(informe):
@@ -91,6 +132,8 @@ def _escanear(osv, carpeta):
 
 
 def _escanear_los_dos(raiz, osv, base):
+    if base == DESDE_EL_PRINCIPIO:
+        return None, _escanear(osv, raiz)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temporal:
         antes = Path(temporal) / "antes"
         tarjeta._git(raiz, "worktree", "add", "--detach", "--quiet", str(antes), base)
@@ -111,18 +154,48 @@ def _contar_fallos(titulo, fallos):
     print("\n".join(f"  {_describir(uno)}" for uno in fallos))
 
 
+def _archivos_de(raiz, referencia):
+    return tarjeta._git(raiz, "ls-tree", "-r", "--name-only", "-z", referencia).split("\0")[:-1]
+
+
+def _tiene_versiones(archivos, patrones, carpeta=None):
+    rutas = [PurePosixPath(archivo) for archivo in archivos]
+    nombres = [ruta.name for ruta in rutas if carpeta in (None, ruta.parent)]
+    return any(fnmatch.fnmatchcase(nombre, patron) for nombre in nombres for patron in patrones)
+
+
+def _carpetas_sin_versiones(antes, despues):
+    """Las que tenían archivo de versiones y ahora ni lo tienen ni lo heredan de una carpeta de arriba."""
+    for manifiesto in map(PurePosixPath, despues):
+        patrones = VERSIONES_POR_MANIFIESTO.get(manifiesto.name)
+        if not patrones or not _tiene_versiones(antes, patrones, manifiesto.parent):
+            continue
+        if not any(_tiene_versiones(despues, patrones, carpeta) for carpeta in manifiesto.parents):
+            yield str(manifiesto.parent)
+
+
+def _lo_que_impide_revisar(antes, despues):
+    if not _tiene_versiones(despues, TODAS_LAS_VERSIONES):
+        return "Sin archivo de versiones (package-lock.json, uv.lock…) no se puede revisar ninguna librería: súbelo o quita este trabajo"
+    perdidas = sorted(set(_carpetas_sin_versiones(antes, despues)))
+    if perdidas:
+        return f"El cambio quita el archivo de versiones de: {tarjeta._en_una_linea(', '.join(perdidas))}"
+    return ""
+
+
 def revisar_librerias(raiz, osv, base):
-    antes, despues = _escanear_los_dos(raiz, osv, base)
-    if despues is None and antes is None:
-        print("::warning::Sin archivo de versiones (package-lock.json, uv.lock…) no se ha revisado ninguna librería")
-        return PASA
-    if despues is None:
-        print("::error::El cambio quita el archivo de versiones: ya no se sabe qué librerías se instalan")
+    archivos_antes, archivos_despues = _archivos_de(raiz, base), _archivos_de(raiz, "HEAD")
+    problema = _lo_que_impide_revisar(archivos_antes, archivos_despues)
+    if problema:
+        print(f"::error::{problema}")
         return PARA
-    if antes is None:
-        _contar_fallos("Primera revisión. Ya venían con fallos conocidos:", list(_fallos_de(despues)))
+    antes, despues = _escanear_los_dos(raiz, osv, base)
+    if despues is None:
+        print("::warning::El archivo de versiones no tiene ninguna librería que osv-scanner sepa revisar")
+    if not _tiene_versiones(archivos_antes, TODAS_LAS_VERSIONES):
+        _contar_fallos("Primera revisión. Ya venían con fallos conocidos:", list(_fallos_de(despues or {})))
         return PASA
-    return _juzgar_librerias(antes, despues)
+    return _juzgar_librerias(antes or {}, despues or {})
 
 
 def _juzgar_librerias(antes, despues):
@@ -206,6 +279,7 @@ def _leer_argumentos():
     lector = argparse.ArgumentParser(description="Lo que decide la CI de un proyecto.", allow_abbrev=False)
     modo = lector.add_mutually_exclusive_group(required=True)
     modo.add_argument("--base", action="store_true", help="el commit con el que se compara el cambio")
+    modo.add_argument("--rango", action="store_true", help="los commits del cambio, como los pide git log")
     modo.add_argument("--librerias", metavar="OSV_SCANNER", help="para si el cambio añade librerías con fallos conocidos")
     modo.add_argument("--listo", action="store_true", help="para si algún trabajo no ha pasado")
     modo.add_argument("--resumen", metavar="BASE", help="la tarjeta, en Markdown")
@@ -222,10 +296,11 @@ def principal():
     if argumentos.resumen:
         print(escribir_resumen(argumentos.raiz, argumentos.resumen, necesita))
         return PASA
-    base = base_del_cambio(argumentos.raiz, os.environ.get("ANTERIOR", ""))
+    subida = Subida(*(os.environ.get(nombre, "") for nombre in ("EVENTO", "ANTERIOR", "PRINCIPAL")))
+    base = base_del_cambio(argumentos.raiz, subida)
     if argumentos.librerias:
         return revisar_librerias(argumentos.raiz, argumentos.librerias, base)
-    print(base)
+    print({True: rango_de(base), False: base}[argumentos.rango])
     return PASA
 
 

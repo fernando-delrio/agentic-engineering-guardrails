@@ -10,12 +10,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   # El commit que había antes de la subida; en un pull request se usa la rama de destino.
   ANTERIOR: ${{ github.event_name == 'push' && github.event.before || '' }}
+  EVENTO: ${{ github.event_name }}
+  PRINCIPAL: ${{ github.event.repository.default_branch }}
 
 jobs:
   pruebas:
@@ -78,8 +80,8 @@ jobs:
       # Solo los commits del cambio. Una excepción va en .gitleaksignore, donde se ve; el comentario gitleaks:allow no vale.
       - name: El cambio no añade ninguna clave
         run: |
-          base="$(python3 scripts/barreras_ci.py --base)"
-          "$RUNNER_TEMP/gitleaks" git --redact --verbose --no-banner --no-color --ignore-gitleaks-allow --log-opts="$base..HEAD" . || {
+          rango="$(python3 scripts/barreras_ci.py --rango)"
+          "$RUNNER_TEMP/gitleaks" git --redact --verbose --no-banner --no-color --ignore-gitleaks-allow --log-opts="$rango" . || {
             echo "::error::Hay algo con forma de clave. Si es de verdad, ya está publicada: cámbiala en su servicio, no basta con borrarla."
             exit 1
           }

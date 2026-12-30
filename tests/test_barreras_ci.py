@@ -38,29 +38,41 @@ def callado(funcion, *argumentos):
 
 
 class PruebasDeLaBase(unittest.TestCase):
-    def base_con(self, existentes, anterior):
+    def base_con(self, existentes, anterior, evento="push"):
         def git(raiz, *argumentos):
-            pedido = argumentos[-1].removesuffix("^{commit}")
+            pedido = " ".join(argumentos[1:]).removeprefix("--verify --quiet ").removesuffix("^{commit}")
             hallado = existentes.get(pedido, "")
             return subprocess.CompletedProcess([], int(not hallado), hallado + "\n", "")
 
         with mock.patch.object(tarjeta, "_lanzar_git", git):
-            return barreras_ci.base_del_cambio(Path("."), anterior)
+            return barreras_ci.base_del_cambio(Path("."), barreras_ci.Subida(evento, anterior, "main"))
 
     def test_en_una_subida_es_el_commit_que_habia(self):
         self.assertEqual(self.base_con({ANTERIOR: ANTERIOR, "HEAD^1": PADRE}, ANTERIOR), ANTERIOR)
 
     def test_en_un_pull_request_es_la_rama_de_destino(self):
-        self.assertEqual(self.base_con({"HEAD^1": PADRE}, ""), PADRE)
+        self.assertEqual(self.base_con({"HEAD^1": PADRE}, "", "pull_request"), PADRE)
 
-    def test_si_el_anterior_no_existe_usa_el_padre(self):
+    def test_si_el_anterior_no_existe_lo_mira_todo(self):
         for anterior in (CEROS, ANTERIOR, "--output=x"):
             with self.subTest(anterior=anterior):
-                self.assertEqual(self.base_con({"HEAD^1": PADRE}, anterior), PADRE)
+                self.assertEqual(self.base_con({"HEAD^1": PADRE}, anterior), barreras_ci.DESDE_EL_PRINCIPIO)
 
-    def test_sin_padre_no_finge_que_ha_mirado_algo(self):
+    def test_a_mano_en_una_rama_es_donde_se_separo_de_la_principal(self):
+        existentes = {"HEAD": ANTERIOR, "origin/main HEAD": PADRE}
+        self.assertEqual(self.base_con(existentes, "", "workflow_dispatch"), PADRE)
+
+    def test_a_mano_en_la_principal_lo_mira_todo(self):
+        existentes = {"HEAD": PADRE, "origin/main HEAD": PADRE}
+        self.assertEqual(self.base_con(existentes, "", "workflow_dispatch"), barreras_ci.DESDE_EL_PRINCIPIO)
+
+    def test_un_pull_request_sin_padre_no_finge_que_ha_mirado_algo(self):
         with self.assertRaises(SystemExit):
-            self.base_con({}, "")
+            self.base_con({}, "", "pull_request")
+
+    def test_el_rango_de_todo_es_el_historial_entero(self):
+        self.assertEqual(barreras_ci.rango_de(barreras_ci.DESDE_EL_PRINCIPIO), "HEAD")
+        self.assertEqual(barreras_ci.rango_de(PADRE), f"{PADRE}..HEAD")
 
 
 class PruebasDeLasLibrerias(unittest.TestCase):
@@ -80,8 +92,12 @@ class PruebasDeLasLibrerias(unittest.TestCase):
     def test_un_informe_sin_resultados_no_rompe(self):
         self.assertEqual(barreras_ci.fallos_nuevos({"results": None}, {"results": None}), [])
 
-    def revisar(self, antes, despues):
-        with mock.patch.object(barreras_ci, "_escanear_los_dos", return_value=(antes, despues)):
+    def revisar(self, antes, despues, archivos=(("package-lock.json",), ("package-lock.json",))):
+        listas = {PADRE: archivos[0], "HEAD": archivos[1]}
+        with (
+            mock.patch.object(barreras_ci, "_escanear_los_dos", return_value=(antes, despues)),
+            mock.patch.object(barreras_ci, "_archivos_de", lambda raiz, referencia: list(listas[referencia])),
+        ):
             return callado(barreras_ci.revisar_librerias, Path("."), "osv", PADRE)
 
     def test_falla_con_lo_nuevo_y_dice_cual(self):
@@ -96,17 +112,29 @@ class PruebasDeLasLibrerias(unittest.TestCase):
         self.assertIn("minimist", salida)
 
     def test_el_primer_dia_con_archivo_de_versiones_no_para(self):
-        codigo, salida = self.revisar(None, informe(("lodash", "4.17.15", ["GHSA-2"])))
+        codigo, salida = self.revisar(None, informe(("lodash", "4.17.15", ["GHSA-2"])), (("package.json",), ("package-lock.json",)))
         self.assertEqual(codigo, 0)
         self.assertIn("lodash", salida)
 
-    def test_quitar_el_archivo_de_versiones_para(self):
-        self.assertEqual(self.revisar(informe(), None)[0], 1)
+    def test_la_primera_libreria_de_un_proyecto_que_ya_tenia_archivo_de_versiones_si_para(self):
+        self.assertEqual(self.revisar(None, informe(("lodash", "4.17.15", ["GHSA-2"])))[0], 1)
 
-    def test_sin_archivo_de_versiones_avisa_de_que_no_ha_mirado(self):
-        codigo, salida = self.revisar(None, None)
-        self.assertEqual(codigo, 0)
-        self.assertIn("::warning::", salida)
+    def test_quitar_un_archivo_de_versiones_para_aunque_quede_otro(self):
+        antes = ("web/package.json", "web/package-lock.json", "uv.lock")
+        codigo, salida = self.revisar(informe(), informe(), (antes, ("web/package.json", "uv.lock")))
+        self.assertEqual(codigo, 1)
+        self.assertIn("web", salida)
+
+    def test_cambiar_de_gestor_o_quitar_la_carpeta_no_para(self):
+        antes = ("web/package.json", "web/package-lock.json", "uv.lock")
+        for despues in (("web/package.json", "web/pnpm-lock.yaml", "uv.lock"), ("uv.lock",)):
+            with self.subTest(despues=despues):
+                self.assertEqual(self.revisar(informe(), informe(), (antes, despues))[0], 0)
+
+    def test_sin_archivo_de_versiones_no_pasa_por_revisado(self):
+        codigo, salida = self.revisar(None, None, (("package.json",), ("package.json",)))
+        self.assertEqual(codigo, 1)
+        self.assertIn("quita este trabajo", salida)
 
     def test_si_el_escaner_se_rompe_no_pasa_por_bueno(self):
         with tempfile.TemporaryDirectory() as temporal:

@@ -19,25 +19,34 @@ import time
 from pathlib import Path
 from typing import NamedTuple
 
-VERSION = "0.16.0"
+VERSION = "0.17.1"
 
 VERDE, ROJA, PENDIENTE, SIN_DATOS = "verde", "roja", "pendiente", "sin_datos"
 ACABADAS_BIEN = ("SUCCESS", "NEUTRAL", "SKIPPED")
 SIN_ACABAR = ("PENDING", "EXPECTED")
 CON_EXITO = "SUCCESS"
-ABIERTO = "OPEN"
+ABIERTO, FUSIONADO = "OPEN", "MERGED"
+CON_CONFLICTOS = "CONFLICTING"
+EJECUCION_ACABADA, ESPERA_PERMISO = "completed", "action_required"
+EJECUCIONES_POR_PAGINA = 100
 # Se mira dos veces antes de marcar: hay flujos que arrancan tarde y el PR parece en verde sin ellos.
 SEGUNDOS_ENTRE_MIRADAS = 30
 SEGUNDOS_MAXIMOS = 30 * 60
 SEGUNDOS_POR_LLAMADA = 5
 LARGO_DEL_COMMIT = 7
+CASILLA = re.compile(r"^((?:[ \t]*>)*[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+)\[([ xX])\][ \t]+(.+?)([ \t]*\r?)$")
+VALLA = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 CARACTERES_DE_LA_CLAVE = 16
 URL_DE_UN_PR = re.compile(r"https://([\w.-]+)/([\w-][\w.-]*)/([\w-][\w.-]*)/pull/(\d+)")
-CAMPOS = "headRefOid,state,body,statusCheckRollup"
+CAMPOS = "headRefOid,state,body,mergeable,statusCheckRollup"
 
 
 class SinGitHub(Exception):
     """No se ha podido leer o escribir en GitHub."""
+
+
+class SinCasilla(Exception):
+    """La casilla ya no está en el mensaje del pull request."""
 
 
 class Permiso(NamedTuple):
@@ -63,6 +72,14 @@ def _gh(argumentos, entrada=None, segundos=SEGUNDOS_POR_LLAMADA):
 
 def leer_pr(url):
     return json.loads(_gh(["pr", "view", url, "--json", CAMPOS]))
+
+
+def _faltan_ejecuciones(permiso, commit):
+    """Las que esperan permiso o turno no salen en el PR, que parece en verde sin ellas."""
+    servidor, duenno, repositorio, _ = URL_DE_UN_PR.fullmatch(permiso.url).groups()
+    ruta = f"repos/{duenno}/{repositorio}/actions/runs?head_sha={commit}&per_page={EJECUCIONES_POR_PAGINA}"
+    ejecuciones = json.loads(_gh(["api", "--hostname", servidor, ruta]))["workflow_runs"]
+    return any(una["status"] != EJECUCION_ACABADA or una["conclusion"] == ESPERA_PERMISO for una in ejecuciones)
 
 
 def _escribir_cuerpo(url, cuerpo):
@@ -91,24 +108,72 @@ def estado_de_la_ci(comprobaciones):
     return VERDE
 
 
-def _linea_de(casilla):
-    return re.compile(rf"^([ \t]*[-*+][ \t]+)\[[ xX]\]([ \t]+{re.escape(casilla)})(?: \(`[0-9a-f]+`\))?(?=[ \t]*\r?$)", re.MULTILINE)
+def _valla_tras(abierta, linea):
+    """La valla de código que queda abierta después de esa línea, como la lee GitHub."""
+    valla = VALLA.match(linea.rstrip())
+    if not valla:
+        return abierta
+    marca, resto = valla.groups()
+    if abierta:
+        cierra = marca.startswith(abierta) and not resto.strip()
+        return {True: "", False: abierta}[cierra]
+    if marca.startswith("`") and "`" in resto:
+        return ""
+    return marca
 
 
-def _con_la_linea(cuerpo, casilla, partes):
-    marca, cola = partes
-    linea = _linea_de(casilla)
-    if len(linea.findall(cuerpo)) != 1:
-        return None
-    return linea.sub(lambda hallada: f"{hallada[1]}[{marca}]{hallada[2]}{cola}", cuerpo)
+def lineas_con_su_sitio(cuerpo):
+    """Cada línea, y si está dentro de un bloque de código."""
+    abierta = ""
+    for linea in cuerpo.split("\n"):
+        antes, abierta = abierta, _valla_tras(abierta, linea)
+        yield linea, bool(antes or abierta)
+
+
+def lineas_con_casillas(cuerpo):
+    """Cada línea con su casilla, o None si no la tiene o está dentro de un bloque de código."""
+    for linea, es_codigo in lineas_con_su_sitio(cuerpo):
+        if es_codigo:
+            yield linea, None
+            continue
+        yield linea, CASILLA.match(linea)
+
+
+def _con_las_suyas(cuerpo, casilla):
+    # Detrás de la nota con el commit alguien puede haber escrito algo: sigue siendo la misma casilla.
+    suya = re.compile(rf"{re.escape(casilla)}(?: \(`[0-9a-f]+`\)(.*))?")
+    return [(linea, hallada, hallada and suya.fullmatch(hallada[3])) for linea, hallada in lineas_con_casillas(cuerpo)]
+
+
+def _reescribir(lineas, casilla, partes):
+    marca, nota = partes
+
+    def linea_final(linea, hallada, suya):
+        if not suya:
+            return linea
+        hasta_el_texto = linea[: hallada.start(2)] + marca + linea[hallada.end(2) : hallada.start(3)]
+        return f"{hasta_el_texto}{casilla}{nota}{suya[1] or ''}{hallada[4]}"
+
+    return "\n".join(linea_final(*una) for una in lineas)
+
+
+def _cuantas(lineas):
+    return sum(bool(suya) for _, _, suya in lineas)
 
 
 def cuerpo_marcado(cuerpo, casilla, commit):
-    return _con_la_linea(cuerpo, casilla, ("x", f" (`{commit[:LARGO_DEL_COMMIT]}`)"))
+    lineas = _con_las_suyas(cuerpo, casilla)
+    if _cuantas(lineas) != 1:
+        return None
+    return _reescribir(lineas, casilla, ("x", f" (`{commit[:LARGO_DEL_COMMIT]}`)"))
 
 
+# Al desmarcar valen todas: una copia marcada diría que la CI está en verde.
 def cuerpo_desmarcado(cuerpo, casilla):
-    return _con_la_linea(cuerpo, casilla, (" ", ""))
+    lineas = _con_las_suyas(cuerpo, casilla)
+    if not _cuantas(lineas):
+        return None
+    return _reescribir(lineas, casilla, (" ", ""))
 
 
 def _dejar(permiso, leido, nuevo):
@@ -119,9 +184,12 @@ def _dejar(permiso, leido, nuevo):
 
 def desmarcar(permiso):
     leido = leer_pr(permiso.url)
-    if leido["state"] != ABIERTO:
+    if leido["state"] == FUSIONADO:
         return olvidar(permiso)
-    _dejar(permiso, leido, cuerpo_desmarcado(leido["body"], permiso.casilla))
+    nuevo = cuerpo_desmarcado(leido["body"], permiso.casilla)
+    if nuevo is None:
+        raise SinCasilla("ya no está en el mensaje")
+    return _dejar(permiso, leido, nuevo)
 
 
 def _mirar(permiso):
@@ -137,19 +205,32 @@ def _es_verde_dos_veces(antes, ahora):
     return all(estado_de_la_ci(uno["statusCheckRollup"]) == VERDE for uno in (antes, ahora))
 
 
+def _marcar(permiso, ahora):
+    commit = ahora["headRefOid"]
+    # Con conflictos GitHub no lanza los flujos del pull request: lo que se ve en verde no es toda la CI.
+    if cuerpo_marcado(ahora["body"], permiso.casilla, commit) == ahora["body"] or ahora.get("mergeable") == CON_CONFLICTOS:
+        return
+    if _faltan_ejecuciones(permiso, commit):
+        return
+    # Se vuelve a leer justo antes de escribir para no pisar lo que alguien acabe de editar.
+    fresco = leer_pr(permiso.url)
+    if fresco["state"] != ABIERTO or not _es_verde_dos_veces(ahora, fresco):
+        return
+    _dejar(permiso, fresco, cuerpo_marcado(fresco["body"], permiso.casilla, commit))
+
+
 def _atender(permiso, antes, ahora):
     """Deja la casilla como toca y dice si ya no hay nada que esperar."""
-    if ahora["state"] != ABIERTO:
+    if ahora["state"] == FUSIONADO:
         olvidar(permiso)
+    if ahora["state"] != ABIERTO:
         return True
+    if estado_de_la_ci(ahora["statusCheckRollup"]) != VERDE:
+        _dejar(permiso, ahora, cuerpo_desmarcado(ahora["body"], permiso.casilla))
     if _es_verde_dos_veces(antes, ahora):
-        _dejar(permiso, ahora, cuerpo_marcado(ahora["body"], permiso.casilla, ahora["headRefOid"]))
-        return True
-    estado = estado_de_la_ci(ahora["statusCheckRollup"])
-    if estado == VERDE:
-        return False
-    _dejar(permiso, ahora, cuerpo_desmarcado(ahora["body"], permiso.casilla))
-    return estado == ROJA
+        _marcar(permiso, ahora)
+    # Aunque ya esté marcada se sigue mirando: una comprobación puede llegar tarde o relanzarse.
+    return False
 
 
 def _atender_sin_cortar(permiso, antes, ahora):
@@ -238,7 +319,7 @@ def al_subir(raiz, rama, commit):
 def _desmarcar_y_contarlo(permiso):
     try:  # norma: permitir try -- la red nunca bloquea una subida
         desmarcar(permiso)
-    except SinGitHub as fallo:
+    except (SinGitHub, SinCasilla) as fallo:
         print(f"guardrails: no se ha podido desmarcar «{permiso.casilla}» ({fallo})")
 
 

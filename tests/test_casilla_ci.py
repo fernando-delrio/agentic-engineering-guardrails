@@ -28,7 +28,8 @@ ESTADO_PENDIENTE = {"__typename": "StatusContext", "state": "PENDING"}
 class GitHubFalso:
     """Da una respuesta por lectura; la última se repite. Al escribir, cambia el cuerpo de todas."""
 
-    def __init__(self, *lecturas, cuerpo=CUERPO):
+    def __init__(self, *lecturas, cuerpo=CUERPO, ejecuciones=()):
+        self.ejecuciones = list(ejecuciones)
         self.lecturas = [{"headRefOid": VIEJO, "state": "OPEN", "statusCheckRollup": [], **una} for una in lecturas]
         self.cuerpo = cuerpo
         self.escrituras = []
@@ -36,6 +37,8 @@ class GitHubFalso:
     def __call__(self, argumentos, entrada=None):
         if argumentos[0] == "pr":
             return json.dumps({"body": self.cuerpo, **self._siguiente()})
+        if entrada is None:
+            return json.dumps({"workflow_runs": self.ejecuciones})
         self.cuerpo = json.loads(entrada)["body"]
         self.escrituras.append(argumentos)
         return "{}"
@@ -104,6 +107,24 @@ class PruebasDeLaLinea(unittest.TestCase):
             with self.subTest(cuerpo=cuerpo):
                 self.assertIsNone(casilla_ci.cuerpo_marcado(cuerpo, CASILLA, VIEJO))
 
+    def test_una_copia_en_un_bloque_de_codigo_no_estorba(self):
+        cuerpo = "- [ ] CI is green\n```md\n- [ ] CI is green\n```"
+        self.assertEqual(casilla_ci.cuerpo_marcado(cuerpo, CASILLA, VIEJO), cuerpo.replace("[ ] CI is green", "[x] CI is green (`aaaaaaa`)", 1))
+
+    def test_desmarca_aunque_alguien_haya_escrito_en_la_linea_o_la_haya_repetido(self):
+        casos = (
+            ("- [x] CI is green (`aaaaaaa`), por fin", "- [ ] CI is green, por fin"),
+            ("- [x] CI is green (`aaaaaaa`)\n- [x] CI is green (`aaaaaaa`)", "- [ ] CI is green\n- [ ] CI is green"),
+        )
+        for marcado, esperado in casos:
+            with self.subTest(marcado=marcado):
+                self.assertEqual(casilla_ci.cuerpo_desmarcado(marcado, CASILLA), esperado)
+
+    def test_reconoce_las_listas_numeradas_y_las_citas(self):
+        for inicio in ("1. ", "2) ", "> - ", "* "):
+            with self.subTest(inicio=inicio):
+                self.assertEqual(casilla_ci.cuerpo_marcado(f"{inicio}[ ] {CASILLA}", CASILLA, VIEJO), f"{inicio}[x] {CASILLA} (`aaaaaaa`)")
+
     def test_el_texto_de_la_casilla_no_se_interpreta(self):
         cuerpo = r"- [ ] CI (a|b) \1 passes"
         self.assertEqual(casilla_ci.cuerpo_marcado(cuerpo, r"CI (a|b) \1 passes", VIEJO), r"- [x] CI (a|b) \1 passes (`aaaaaaa`)")
@@ -154,13 +175,57 @@ class PruebasDeVigilar(ConGitHub):
         self.assertLessEqual(esperado, casilla_ci.SEGUNDOS_MAXIMOS)
         self.assertEqual(github.escrituras, [])
 
-    def test_con_el_pr_cerrado_no_toca_nada_y_olvida_el_permiso(self):
-        for estado in ("CLOSED", "MERGED"):
+    def test_con_el_pr_cerrado_no_toca_nada_y_solo_olvida_si_se_fusiono(self):
+        for estado, quedan in (("CLOSED", [self.permiso]), ("MERGED", [])):
             with self.subTest(estado=estado):
                 casilla_ci.guardar_permiso(self.permiso)
                 github = self.con({"state": estado, "statusCheckRollup": [BIEN]})
                 casilla_ci.vigilar(self.permiso, VIEJO)
-                self.assertEqual((github.escrituras, casilla_ci.permisos_de(self.permiso.raiz, "mejora")), ([], []))
+                self.assertEqual((github.escrituras, casilla_ci.permisos_de(self.permiso.raiz, "mejora")), ([], quedan))
+
+    def test_si_una_comprobacion_llega_tarde_y_falla_la_desmarca(self):
+        verde = {"statusCheckRollup": [BIEN]}
+        for tardia in (EN_MARCHA, MAL):
+            with self.subTest(tardia=tardia["status"]):
+                github = self.con(verde, verde, verde, verde, {"statusCheckRollup": [BIEN, tardia]})
+                casilla_ci.vigilar(self.permiso, VIEJO)
+                self.assertEqual((github.cuerpo, len(github.escrituras)), (CUERPO, 2))
+
+    def test_una_ci_roja_que_se_relanza_y_pasa_se_marca(self):
+        github = self.con({"statusCheckRollup": [MAL]}, {"statusCheckRollup": [EN_MARCHA]}, {"statusCheckRollup": [BIEN]})
+        casilla_ci.vigilar(self.permiso, VIEJO)
+        self.assertIn("[x] CI is green", github.cuerpo)
+
+    def test_no_la_marca_si_hay_ejecuciones_que_aun_no_se_ven_en_el_pr(self):
+        for ejecucion in ({"status": "completed", "conclusion": "action_required"}, {"status": "waiting", "conclusion": None}):
+            with self.subTest(ejecucion=ejecucion):
+                github = self.con({"statusCheckRollup": [ESTADO_BIEN]}, ejecuciones=[{"status": "completed", "conclusion": "success"}, ejecucion])
+                casilla_ci.vigilar(self.permiso, VIEJO)
+                self.assertEqual(github.escrituras, [])
+
+    def test_no_la_marca_si_llega_otro_commit_justo_antes_de_escribir(self):
+        verde = {"statusCheckRollup": [ESTADO_BIEN]}
+        github = self.con(verde, verde, {"headRefOid": NUEVO, "statusCheckRollup": [EN_MARCHA]})
+        casilla_ci.vigilar(self.permiso, VIEJO)
+        self.assertEqual(github.escrituras, [])
+
+    def test_no_la_marca_con_conflictos_porque_la_ci_no_se_lanza(self):
+        github = self.con({"statusCheckRollup": [ESTADO_BIEN], "mergeable": "CONFLICTING"})
+        casilla_ci.vigilar(self.permiso, VIEJO)
+        self.assertEqual(github.escrituras, [])
+
+    def test_lo_que_alguien_guarda_justo_antes_de_escribir_se_conserva(self):
+        github = self.con({"statusCheckRollup": [BIEN]})
+        original = casilla_ci._faltan_ejecuciones
+
+        def mientras_tanto(*argumentos):
+            github.cuerpo = github.cuerpo.replace("Fin", "Fin, editado en la web")
+            return original(*argumentos)
+
+        self.poner(mock.patch.object(casilla_ci, "_faltan_ejecuciones", mientras_tanto))
+        casilla_ci.vigilar(self.permiso, VIEJO)
+        self.assertIn("editado en la web", github.cuerpo)
+        self.assertIn("[x] CI is green", github.cuerpo)
 
     def test_conserva_lo_que_alguien_edito_mientras_tanto(self):
         github = self.con({"statusCheckRollup": [EN_MARCHA]}, {"statusCheckRollup": [BIEN]})
@@ -231,6 +296,19 @@ class PruebasDeAlSubir(ConGitHub):
         casilla_ci.al_subir(self.permiso.raiz, "mejora", NUEVO)
         self.assertEqual(github.escrituras, [])
         self.lanzar.assert_not_called()
+
+    def test_en_un_pr_cerrado_desmarca_y_conserva_el_permiso_por_si_se_reabre(self):
+        casilla_ci.guardar_permiso(self.permiso)
+        github = self.con({"state": "CLOSED"}, cuerpo=casilla_ci.cuerpo_marcado(CUERPO, CASILLA, VIEJO))
+        casilla_ci.al_subir(self.permiso.raiz, "mejora", NUEVO)
+        self.assertEqual((github.cuerpo, casilla_ci.permisos_de(self.permiso.raiz, "mejora")), (CUERPO, [self.permiso]))
+
+    def test_si_ya_no_encuentra_la_casilla_lo_dice(self):
+        casilla_ci.guardar_permiso(self.permiso)
+        self.con({}, cuerpo="- [x] La CI va bien")
+        with contextlib.redirect_stdout(io.StringIO()) as salida:
+            casilla_ci.al_subir(self.permiso.raiz, "mejora", NUEVO)
+        self.assertIn("no se ha podido desmarcar", salida.getvalue())
 
     def test_sin_red_avisa_y_deja_la_vigilancia_en_marcha(self):
         casilla_ci.guardar_permiso(self.permiso)

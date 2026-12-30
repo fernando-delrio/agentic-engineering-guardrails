@@ -8,7 +8,10 @@ const { HERRAMIENTAS_DE_TERMINAL } = require('./escrituras.cjs')
 const { tramosDe } = require('./solo-texto.cjs')
 
 const CARPETA = 'entrega'
-const PUBLICA = /entrega\.py\b.*--publ/
+const PROGRAMA = /entrega\.py\b/
+const OPCION_DE_PUBLICAR = /--publ/
+const LINEA_PARTIDA = /[\\`]\r?\n/g
+const SUSTITUCION = /\$\(|`|<\(/
 const PUBLICAR = /--publ/g
 const HUELLA = /--publicar[\s=]+["']?([0-9a-f]{16})\b/
 const SOLO_LEEN = /^(grep|rg|cat|echo|findstr|select-string|head|tail|less|more)$/i
@@ -17,14 +20,17 @@ const MAX_CARACTERES = 12000
 // Todo menos el salto de línea: con los demás, lo que se ve al aprobar no sería lo que se publica.
 const INVISIBLES = /[^\P{C}\n\r\t]/gu
 const LO_QUE_SE_APRUEBA =
-  'Al aprobarlo se publica este mensaje y se autoriza a mantener al día la casilla de la CI de ese PR hasta que se cierre.'
+  'Al aprobarlo se publica este mensaje y se autoriza a mantener al día la casilla de la CI de ese PR hasta que se fusione.'
 
-const isPublicacion = (texto) => PUBLICA.test(texto) && !SOLO_LEEN.test(texto.split(' ')[0])
+const soloLee = (texto) => SOLO_LEEN.test(texto.split(' ')[0]) && !SUSTITUCION.test(texto)
 
 const textoQuePublica = (entrada) => {
   if (!HERRAMIENTAS_DE_TERMINAL.test(entrada.tool_name)) return null
-  const tramos = tramosDe(String(entrada.tool_input?.command ?? ''))
-  return tramos.map(({ programa, argumentos }) => `${programa} ${argumentos}`).filter(isPublicacion).join('\n')
+  const tramos = tramosDe(String(entrada.tool_input?.command ?? '').replace(LINEA_PARTIDA, ''))
+  const texto = tramos.map(({ programa, argumentos }) => `${programa} ${argumentos}`).filter((tramo) => !soloLee(tramo)).join('\n')
+  // Se buscan por separado: el nombre del programa puede ir en una variable, en otro tramo que la opción.
+  if (!PROGRAMA.test(texto) || !OPCION_DE_PUBLICAR.test(texto)) return null
+  return texto
 }
 
 const carpetaDeEntregas = (entrada) => path.join(carpetaDeEstado(entrada), CARPETA)
