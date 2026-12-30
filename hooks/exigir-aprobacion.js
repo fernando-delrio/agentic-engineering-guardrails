@@ -1,5 +1,6 @@
 // Hook PreToolUse: las acciones sensibles del proyecto necesitan una aprobación ligada a esa acción exacta.
-// Se activa con la clave acciones_sensibles de .guardrails/config.json; sin ella no hace nada.
+// Las acciones las pone acciones_sensibles en .guardrails/config.json. Los límites de la sesión y publicar una entrega
+// se miran siempre.
 // La huella cubre sesión, herramienta, parámetros, carpeta y rama: si algo cambia o pasan 15 minutos, se bloquea.
 const fs = require('node:fs')
 const path = require('node:path')
@@ -8,6 +9,7 @@ const { gastar, pedir, visible } = require('./aprobaciones.cjs')
 const { enUnaLinea } = require('./confianza.cjs')
 const { leerLimites, limiteTocado, tocaLoPersonal } = require('./limites.cjs')
 const { HERRAMIENTAS_DE_TERMINAL } = require('./escrituras.cjs')
+const { entregaPedida, hayEntregas } = require('./entregas.cjs')
 const { tramosDe } = require('./solo-texto.cjs')
 
 // Cada herramienta llama distinto a su terminal: Claude Code y Codex, Bash o PowerShell; Cursor, Shell;
@@ -57,11 +59,16 @@ const reglaDelLimite = (entrada) => {
 const reglaAplicable = (entrada, reglas, texto) =>
   reglaDelLimite(entrada) ?? reglas.find(({ herramienta, patron }) => herramienta.test(entrada.tool_name) && patron.test(texto))
 
-const leerReglas = (entrada) => {
+const leerPropias = (entrada) => {
   const ruta = path.join(carpetaDeEstado(entrada), 'config.json')
   if (!fs.existsSync(ruta)) return []
-  const propias = JSON.parse(fs.readFileSync(ruta, 'utf8')).acciones_sensibles ?? []
-  if (!propias.length) return []
+  return JSON.parse(fs.readFileSync(ruta, 'utf8')).acciones_sensibles ?? []
+}
+
+// Con entregas la configuración se protege aunque no haya acciones sensibles: dice qué demuestra cada casilla.
+const leerReglas = (entrada) => {
+  const propias = leerPropias(entrada)
+  if (!propias.length && !hayEntregas(entrada)) return []
   return [...propias, REGLA_DE_LA_CONFIGURACION].map(({ nombre, patron, herramienta = TERMINALES, como_deshacer: comoDeshacer }) => ({
     nombre,
     comoDeshacer,
@@ -118,9 +125,11 @@ const revisar = async () => {
   if (esSuya) return bloquearSinRemedio(entrada, 'autoaprobacion', MOTIVO_DE_AUTOAPROBACION)
   const { valor: reglas, error } = intentarSinEsperar(() => leerReglas(entrada))
   if (error) return bloquearSinRemedio(entrada, 'configuracion-ilegible', '.guardrails/config.json no se puede leer: lo tiene que arreglar una persona.')
-  if (!reglas.length && !leerLimites(entrada).length) return
+  const entrega = entregaPedida(entrada)
+  if (entrega?.error) return bloquearSinRemedio(entrada, 'publicar-entrega', entrega.error)
+  if (!reglas.length && !leerLimites(entrada).length && !hayEntregas(entrada)) return
   if (SE_APRUEBA_SOLO_CON_REGLAS.test(texto)) return bloquearSinRemedio(entrada, 'autoaprobacion', MOTIVO_DE_AUTOAPROBACION)
-  const regla = reglaAplicable(entrada, reglas, texto)
+  const regla = entrega ?? reglaAplicable(entrada, reglas, texto)
   if (!regla) return
   const { huella, haySaldo } = gastar(entrada)
   if (!haySaldo) return pedirAprobacion(entrada, regla)

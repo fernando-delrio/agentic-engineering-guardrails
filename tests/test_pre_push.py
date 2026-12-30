@@ -106,6 +106,36 @@ class PruebasDelPrePush(unittest.TestCase):
         self.assertEqual(codigo, 0, salida)
         self.assertIn("no se ha podido enseñar la tarjeta", salida)
 
+    def poner_casilla(self, contenido):
+        (self.raiz / ".githooks" / "casilla_ci.py").write_text(contenido, encoding="utf-8")
+        self.confirmar("casilla")
+
+    def test_avisa_a_la_casilla_de_la_ci_con_la_rama_y_el_commit(self):
+        self.poner_casilla("import sys\nprint('CASILLA', *sys.argv[1:])\n")
+
+        codigo, salida = self.subir("feat/algo")
+
+        self.assertEqual(codigo, 0, salida)
+        self.assertRegex(salida, r"CASILLA --al-subir --raiz \S+ --rama feat/algo --commit [0-9a-f]{40}")
+
+    def test_si_la_casilla_falla_o_no_esta_se_sube_igual(self):
+        codigo, salida = self.subir("sin-ella")
+        self.assertEqual(codigo, 0, salida)
+        self.poner_casilla("raise SystemExit(3)\n")
+
+        codigo, salida = self.subir("falla")
+
+        self.assertEqual(codigo, 0, salida)
+
+    def test_una_subida_bloqueada_no_toca_la_casilla(self):
+        self.instalar("python -c 'raise SystemExit(1)'")
+        self.poner_casilla("print('CASILLA')\n")
+
+        codigo, salida = self.subir("main")
+
+        self.assertEqual(codigo, 1, salida)
+        self.assertNotIn("CASILLA", salida)
+
     def test_borrar_una_rama_no_enseña_nada(self):
         self.subir("rama")
 

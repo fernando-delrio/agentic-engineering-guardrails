@@ -29,6 +29,7 @@ RAIZ="$(git rev-parse --show-toplevel)"
 # Git manda las referencias por la entrada una sola vez: se guardan para leerlas dos veces.
 REFERENCIAS="$(cat)"
 TARJETA="$RAIZ/.githooks/tarjeta.py"
+CASILLA="$RAIZ/.githooks/casilla_ci.py"
 # El identificador que git reserva para el árbol vacío: la base de una primera subida.
 ARBOL_VACIO="4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 COMPROBADAS=()
@@ -75,6 +76,15 @@ ensenar_tarjeta() {
   echo "guardrails: no se ha podido enseñar la tarjeta (.githooks/tarjeta.py)"
 }
 
+# Desmarca la casilla de la CI en el PR de esta rama, si la persona aprobó mantenerla, y espera a la nueva CI.
+cuidar_casilla() {
+  local python
+  [ -f "$CASILLA" ] || return
+  for python in python python3; do
+    command -v "$python" >/dev/null && { "$python" "$CASILLA" --al-subir --raiz "$RAIZ" --rama "$1" --commit "$2"; return; }
+  done
+}
+
 ensenar_tarjetas() {
   local linea sha_local ref_remota sha_remoto
   local argumentos
@@ -86,6 +96,7 @@ ensenar_tarjetas() {
     # Las comprobaciones solo se han pasado sobre lo que va a main.
     [ "$ref_remota" = "refs/heads/main" ] && argumentos+=(${COMPROBADAS[@]+"${COMPROBADAS[@]}"})
     ensenar_tarjeta "${argumentos[@]}"
+    case "$ref_remota" in refs/heads/*) cuidar_casilla "${ref_remota#refs/heads/}" "$sha_local" ;; esac
   done <<<"$REFERENCIAS"
 }
 

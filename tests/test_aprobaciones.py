@@ -1,5 +1,6 @@
 """Aprobaciones con huella: solo vale la acción exacta, una vez, sin caducar y aprobada por una persona."""
 
+import hashlib
 import json
 import os
 import shutil
@@ -215,6 +216,85 @@ class PruebasDeQueUnAgenteNoSeApruebaSolo(ConHooks):
     def test_con_la_configuracion_rota_se_bloquea(self):
         self.configurar("{ roto")
         self.assertTrue(self.esta_bloqueada(self.intentar("ls")))
+
+
+class PruebasDePublicarUnaEntrega(ConHooks):
+    MENSAJE = "Título: feat: algo\nDestino: github.com/equipo/tienda\n\n- [ ] CI is green\n"
+
+    def setUp(self):
+        super().setUp()
+        (self.raiz / ".guardrails" / "config.json").unlink()
+        self.huella = self.guardar(self.MENSAJE)
+
+    def guardar(self, mensaje):
+        carpeta = self.raiz / ".guardrails" / "entrega"
+        carpeta.mkdir(exist_ok=True)
+        huella = hashlib.sha256(mensaje.encode("utf-8")).hexdigest()[:16]
+        (carpeta / f"{huella}.md").write_bytes(mensaje.encode("utf-8"))
+        return huella
+
+    def orden(self, huella=None):
+        return f'python "C:/plugin/scripts/entrega.py" --publicar {huella or self.huella}'
+
+    def test_pide_aprobacion_sin_configuracion_y_ensena_el_mensaje_entero(self):
+        respuesta = self.intentar(self.orden())
+        self.assertTrue(self.esta_bloqueada(respuesta))
+        self.assertIn("Título: feat: algo\nDestino: github.com/equipo/tienda", respuesta["systemMessage"])
+        self.assertIn("- [ ] CI is green", respuesta["systemMessage"])
+        self.assertIn("mantener al día la casilla de la CI", respuesta["systemMessage"])
+
+    def test_aprobada_publica_una_vez(self):
+        self.intentar(self.orden())
+        self.escribir_en_el_chat(f"aprobar {self.archivos('pendiente')[0].name[:8]}")
+        self.assertFalse(self.esta_bloqueada(self.intentar(self.orden())))
+        self.assertTrue(self.esta_bloqueada(self.intentar(self.orden())))
+
+    def test_si_el_archivo_no_es_el_de_la_huella_no_se_ensena_como_bueno(self):
+        (self.raiz / ".guardrails" / "entrega" / f"{self.huella}.md").write_text("otra cosa", encoding="utf-8")
+        respuesta = self.intentar(self.orden())
+        self.assertTrue(self.esta_bloqueada(respuesta))
+        self.assertNotIn("otra cosa", respuesta["systemMessage"])
+        self.assertEqual(self.archivos("pendiente"), [])
+
+    def test_otras_formas_de_lanzarla_tambien_piden_aprobacion(self):
+        for orden in (
+            f"python3 scripts/entrega.py --raiz . --publicar {self.huella}",
+            f"python scripts/entrega.py --publicar={self.huella}",
+            f"cd x && uv run python -X utf8 entrega.py --publicar '{self.huella}'",
+            f"python scripts/entrega.py --publ {self.huella}",
+        ):
+            with self.subTest(orden=orden):
+                self.assertTrue(self.esta_bloqueada(self.intentar(orden)))
+
+    def test_dos_publicaciones_en_una_orden_no_se_aprueban_enseñando_solo_una(self):
+        otra = self.guardar(self.MENSAJE.replace("algo", "otra cosa"))
+        for orden in (f"{self.orden()} && {self.orden(otra)}", f"{self.orden()} --publicar {otra}", f"{self.orden()} --publicar=\"{otra}\""):
+            with self.subTest(orden=orden):
+                self.assertTrue(self.esta_bloqueada(self.intentar(orden)))
+                self.assertEqual(self.archivos("pendiente"), [])
+
+    def test_el_agente_no_decide_que_demuestra_cada_casilla(self):
+        ruta = str(self.raiz / ".guardrails" / "config.json")
+        self.assertTrue(self.esta_bloqueada(self.usar("Write", {"file_path": ruta, "content": "{}"})))
+
+    def test_mirar_y_proponer_no_piden_nada(self):
+        for orden in ("python scripts/entrega.py --datos", "python scripts/entrega.py --proponer", 'grep -n "entrega.py --publicar" docs/x.md'):
+            with self.subTest(orden=orden):
+                self.assertEqual(self.intentar(orden), {})
+
+    def test_el_agente_no_puede_fabricar_la_aprobacion_sin_configuracion(self):
+        ruta = str(self.raiz / ".guardrails" / "aprobaciones" / "x.aprobada.json")
+        self.assertTrue(self.esta_bloqueada(self.usar("Write", {"file_path": ruta, "content": "{}"})))
+
+    def test_crear_o_editar_un_pr_por_otro_camino_pide_aprobacion_con_la_plantilla(self):
+        plantilla = RAIZ / "skills" / "montar-guardarrailes" / "plantillas" / "config.json"
+        self.configurar(plantilla.read_text(encoding="utf-8"))
+        for orden in ("gh pr create --fill", "gh pr edit 7 --body x", "gh api -X PATCH repos/a/b/pulls/7 -f body=x", "gh api repos/a/b/pulls -f title=x"):
+            with self.subTest(orden=orden):
+                self.assertTrue(self.esta_bloqueada(self.intentar(orden)))
+        for orden in ("gh pr view 7", "gh pr checks 7", "gh api repos/a/b/pulls/7"):
+            with self.subTest(orden=orden):
+                self.assertFalse(self.esta_bloqueada(self.intentar(orden)))
 
 
 if __name__ == "__main__":

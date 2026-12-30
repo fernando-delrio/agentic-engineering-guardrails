@@ -1,5 +1,20 @@
 # Cambios
 
+## 0.16.0 — 30/12/2026 (en desarrollo)
+
+La entrega: el mensaje del pull request, con casillas que no pueden decir de más.
+
+- **`/guardrails:entrega`** (`scripts/entrega.py`): propone el mensaje con la plantilla y el idioma del proyecto. La casilla de las pruebas sale del registro, la de la CI la marca la CI y el resto son de la persona.
+- **La casilla de la CI se mantiene sola** (`scripts/casilla_ci.py`): se marca con el commit al lado cuando todo ha terminado bien, y se desmarca al subir otro. Solo cambia esa línea, y solo en los PR cuyo mensaje aprobaste.
+- **Se publica el texto exacto que apruebas** (`hooks/entregas.cjs`): el hook lo saca del archivo, no de lo que cuente el agente. Si cambia una letra, el commit o el PR en GitHub, hay que proponerlo otra vez. Una orden con dos publicaciones se bloquea.
+- **Preguntas según el riesgo:** ninguna si solo cambia documentación, dos en código corriente y cuatro en accesos, pagos, secretos, migraciones, dependencias o CI. No bloquean ni se guardan.
+- **«Sin probar» es obligatorio,** y no se propone un mensaje con rutas personales, claves o caracteres invisibles.
+- **La tarjeta señala también** las rutas de pagos, facturas y credenciales. El auditor avisa si falta la copia de `casilla_ci.py`.
+- **La plantilla de acciones sensibles** cubre crear y editar PR con `gh`. En un proyecto ya montado hay que añadirlo a mano.
+- **La CI usa acciones con Node 24,** aquí y en la plantilla.
+- **Lo que no cubre:** si subes sin el `pre-push`, la casilla no se entera. La espera dura 30 minutos y se corta al apagar el ordenador. El agente usa tu cuenta de GitHub y un script retorcido podría editar el PR por otro camino.
+- **Sin comprobar:** no se ha publicado ningún PR real con esto; la lectura se ensayó con uno de verdad y la escritura, solo con un GitHub simulado. No la ha revisado otro agente ni se ha repetido la suite con modelo.
+
 ## 0.15.0 — 29/12/2026 (en desarrollo)
 
 Límites de la sesión, y una muestra de tus mensajes para medir cuánto corriges.

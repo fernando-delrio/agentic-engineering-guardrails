@@ -62,6 +62,15 @@ class PruebasDelAuditor(unittest.TestCase):
         _escribir(self.raiz, ".githooks/tarjeta.py", del_plugin)
         self.assertEqual(_estado(auditar.auditar(self.raiz), "Tarjeta antes de subir"), auditar.OK)
 
+    def test_la_casilla_de_la_ci_tambien_tiene_que_estar_al_dia(self):
+        _repositorio_sano(self.raiz)
+        nombre = "Casilla de la CI"
+        self.assertEqual(_estado(auditar.auditar(self.raiz), nombre), auditar.AVISO)
+        _escribir(self.raiz, ".githooks/casilla_ci.py", 'VERSION = "0.0.1"\n')
+        self.assertEqual(_estado(auditar.auditar(self.raiz), nombre), auditar.AVISO)
+        _escribir(self.raiz, ".githooks/casilla_ci.py", (RUTA_DEL_AUDITOR.parent / "casilla_ci.py").read_text(encoding="utf-8"))
+        self.assertEqual(_estado(auditar.auditar(self.raiz), nombre), auditar.OK)
+
     def test_sin_pre_push_la_tarjeta_no_aplica(self):
         self.assertEqual(_estado(auditar.auditar(self.raiz), "Tarjeta antes de subir"), auditar.NO_APLICA)
 

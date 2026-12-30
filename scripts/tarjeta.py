@@ -20,7 +20,7 @@ import unicodedata
 from pathlib import Path
 from typing import NamedTuple
 
-VERSION = "0.15.0"
+VERSION = "0.16.0"
 
 OK, AVISO, INFO = "ok", "aviso", "info"
 MARCAS = {OK: "✓", AVISO: "!", INFO: "·"}
@@ -59,6 +59,7 @@ RUTAS_DE_RIESGO = (
     "*migrat*", "*auth*", "*login*", "*session*", "*permis*",
     ".github/workflows/*", "*dockerfile*", "*.tf", "*docker-compose*",
     ".env*", "*/.env*", "*settings*", "*config*",
+    "*secret*", "*credential*", "*pago*", "*payment*", "*billing*", "*checkout*", "*stripe*", "*factura*",
     "*package.json", "*lock*", "*requirements*.txt", "*pyproject.toml",
 )
 FRASE_DE_LA_ULTIMA = {
@@ -662,14 +663,26 @@ def _sube_lo_que_hay_en_disco(raiz, rango):
     return destino == _git(raiz, "rev-parse", "HEAD") and not _cambios_sin_commitear(raiz)
 
 
-def construir_tarjeta(raiz, rango, comprobaciones):
+def _estado_de(raiz, rango, comprobaciones):
     eventos = leer_eventos(raiz)
-    cambios = cambios_de_la_subida(raiz, rango)
     ultima, paso = _ultimo(eventos, _es_de_pruebas), _ultimo(eventos, _es_de_pruebas_que_pasan)
     entero = _ultimo(eventos, _es_de_todas_las_pruebas_que_pasan)
-    estado = Estado(raiz, cambios, ultima, paso, comprobaciones, _sube_lo_que_hay_en_disco(raiz, rango), entero)
+    en_disco = _sube_lo_que_hay_en_disco(raiz, rango)
+    return Estado(raiz, cambios_de_la_subida(raiz, rango), ultima, paso, comprobaciones, en_disco, entero)
+
+
+def han_pasado_todas_las_pruebas(raiz, rango):
+    estado = _estado_de(raiz, rango, [])
+    if not estado.en_disco or not estado.ultima:
+        return False
+    return estado.ultima["resultado"] == "pasa" and _sigue_valiendo_la_pasada_entera(estado)
+
+
+def construir_tarjeta(raiz, rango, comprobaciones):
+    eventos = leer_eventos(raiz)
+    estado = _estado_de(raiz, rango, comprobaciones)
     return {
-        "cambios": _resumen_de_cambios(cambios),
+        "cambios": _resumen_de_cambios(estado.cambios),
         "demuestra": bloque_demuestra(estado),
         "sin_comprobar": _nota_de_base(raiz, rango) + bloque_sin_comprobar(estado),
         "trampas": buscar_trampas(_diff_de(raiz, rango), _mensajes_de(raiz, rango)),

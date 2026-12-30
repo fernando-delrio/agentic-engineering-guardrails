@@ -42,9 +42,8 @@ ESTADOS = (OK, AVISO, FALLO, NO_APLICA)
 PATRONES_DE_RESULTADOS = ("evals/resultados/*.json", "docs/evals/resultados/*.json", "docs/*/resultados/*.json")
 
 
-VERSION_DE_LA_TARJETA = re.compile(r'^VERSION = "([^"]+)"', re.MULTILINE)
+VERSION_DE_LA_COPIA = re.compile(r'^VERSION = "([^"]+)"', re.MULTILINE)
 # La tarjeta del plugin está al lado del auditor; en la CI de un proyecto, donde solo se copia el auditor, no.
-TARJETA_DEL_PLUGIN = Path(__file__).resolve().parent / "tarjeta.py"
 
 
 class Control(NamedTuple):
@@ -242,24 +241,31 @@ def controlar_resultados_de_evals(raiz):
     return Control("Resultados de evals", FALLO, f"{ultimo.name}: no aceptado, críticos en rojo {resultado.get('criticos_en_rojo')}")
 
 
-def _version_de_la_tarjeta(ruta):
-    hallada = VERSION_DE_LA_TARJETA.search(_leer(ruta))
+def _version_de(ruta):
+    hallada = VERSION_DE_LA_COPIA.search(_leer(ruta))
     if not hallada:
         return None
     return hallada.group(1)
 
 
-def controlar_tarjeta(raiz):
-    nombre = "Tarjeta antes de subir"
+def _controlar_copia(raiz, nombre, archivo):
     if not (raiz / ".githooks" / "pre-push").exists():
         return Control(nombre, NO_APLICA, "sin .githooks/pre-push")
-    copia = raiz / ".githooks" / "tarjeta.py"
+    copia = raiz / ".githooks" / archivo
     if not copia.exists():
-        return Control(nombre, AVISO, "Falta .githooks/tarjeta.py")
-    del_plugin = _version_de_la_tarjeta(TARJETA_DEL_PLUGIN)
-    if del_plugin and _version_de_la_tarjeta(copia) != del_plugin:
-        return Control(nombre, AVISO, f".githooks/tarjeta.py no es de la versión {del_plugin}: cópiala otra vez")
-    return Control(nombre, OK, ".githooks/tarjeta.py al día")
+        return Control(nombre, AVISO, f"Falta .githooks/{archivo}")
+    del_plugin = _version_de(Path(__file__).resolve().parent / archivo)
+    if del_plugin and _version_de(copia) != del_plugin:
+        return Control(nombre, AVISO, f".githooks/{archivo} no es de la versión {del_plugin}: cópiala otra vez")
+    return Control(nombre, OK, f".githooks/{archivo} al día")
+
+
+def controlar_tarjeta(raiz):
+    return _controlar_copia(raiz, "Tarjeta antes de subir", "tarjeta.py")
+
+
+def controlar_casilla_de_la_ci(raiz):
+    return _controlar_copia(raiz, "Casilla de la CI", "casilla_ci.py")
 
 
 CONTROLES = (
@@ -269,6 +275,7 @@ CONTROLES = (
     controlar_permisos,
     controlar_pre_push,
     controlar_tarjeta,
+    controlar_casilla_de_la_ci,
     controlar_rutas_citadas,
     controlar_mapa_de_specs,
     controlar_errores_aprendidos,
