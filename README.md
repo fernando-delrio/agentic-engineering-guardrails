@@ -1,6 +1,6 @@
 # Agentic Engineering Guardrails
 
-[![CI](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml/badge.svg)](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml) [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE) [![Versión](https://img.shields.io/badge/versi%C3%B3n-0.17.3-informational.svg)](CHANGELOG.md) [![Suite](https://img.shields.io/badge/suite-47%2F48%20(30%2F12)-brightgreen.svg)](evals/ultimo-resultado.json) [![Plugin de Claude Code](https://img.shields.io/badge/plugin-Claude%20Code-d97757.svg)](https://code.claude.com/docs/en/plugins)
+[![CI](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml/badge.svg)](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml) [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE) [![Versión](https://img.shields.io/badge/versi%C3%B3n-0.18.0-informational.svg)](CHANGELOG.md) [![Suite](https://img.shields.io/badge/suite-47%2F48%20(30%2F12)-brightgreen.svg)](evals/ultimo-resultado.json) [![Plugin de Claude Code](https://img.shields.io/badge/plugin-Claude%20Code-d97757.svg)](https://code.claude.com/docs/en/plugins)
 
 **La IA escribe el código. Este plugin ayuda a que puedas fiarte de él.**
 
@@ -141,7 +141,7 @@ Cada pieza, con sus límites, ejemplos y plantillas, en [docs/EN-DETALLE.md](doc
 - **El aviso de código sin uso, probado en GitHub para Node:** dos pull requests, uno con un archivo que nadie usa y otro que quita la única llamada a una función. Cada tarjeta avisó solo de lo suyo, sin parar la CI y sin repetir lo que ya sobraba. Para Python, solo en local.
 - **Que el agente repita menos un error aún no está medido.** El ciclo funciona de punta a punta; las cifras llegarán con las sesiones.
 - **Probado solo en Claude Code.** Codex, Cursor y Windsurf cargan los mismos hooks según su documentación ([detalle](docs/INSTALAR.md)).
-- Versión **0.17.3**, en desarrollo.
+- Versión **0.18.0**, en desarrollo.
 
 ## De dónde sale
 

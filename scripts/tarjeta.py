@@ -20,7 +20,7 @@ import unicodedata
 from pathlib import Path
 from typing import NamedTuple
 
-VERSION = "0.17.3"
+VERSION = "0.18.0"
 
 OK, AVISO, INFO = "ok", "aviso", "info"
 MARCAS = {OK: "✓", AVISO: "!", INFO: "·"}

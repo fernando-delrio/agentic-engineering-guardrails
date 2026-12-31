@@ -21,7 +21,7 @@ from typing import NamedTuple
 
 import tarjeta
 
-VERSION = "0.17.3"
+VERSION = "0.18.0"
 
 BIEN = "success"
 CON_PRUEBAS = ("pruebas", "navegador")

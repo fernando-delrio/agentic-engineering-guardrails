@@ -178,6 +178,23 @@ class PruebasDelHook(unittest.TestCase):
                 anotado = self.anotado_tras(comando, tool_response={"stdout": salida})
                 self.assertEqual(anotado, [("sin_pruebas", "total")])
 
+    def test_todo_saltado_no_es_un_pasa_en_ninguna_herramienta(self):
+        for comando, salida in [("npx playwright test", "[1/1] a.spec.js:2:6 › uno\n  1 skipped\n"),
+                                ("npx vitest run", " Test Files  1 skipped (1)\n      Tests  1 skipped (1)\n"),
+                                ("npm test", "ℹ tests 1\nℹ pass 0\nℹ fail 0\nℹ skipped 1\nℹ todo 0\n")]:
+            with self.subTest(comando=comando):
+                anotado = self.anotado_tras(comando, tool_response={"stdout": salida})
+                self.assertEqual([resultado for resultado, _ in anotado], ["sin_pruebas"])
+
+    def test_con_alguna_que_pasa_sigue_siendo_un_pasa(self):
+        for comando, salida in [("npx playwright test", "  1 skipped\n  3 passed (4.1s)\n"),
+                                ("npx vitest run", "      Tests  1 passed | 1 skipped (2)\n"),
+                                ("npm test", "ℹ pass 1\nℹ skipped 1\n"),
+                                ("npm test", "la app dice: 2 skipped rows\n12 passing\n")]:
+            with self.subTest(comando=comando, salida=salida):
+                anotado = self.anotado_tras(comando, tool_response={"stdout": salida})
+                self.assertEqual([resultado for resultado, _ in anotado], ["pasa"])
+
     def test_una_ejecucion_sin_pruebas_no_es_un_pasa(self):
         for salida in ["Ran 0 tests in 0.000s", "no tests ran in 0.01s", "No tests found", "0 examples, 0 failures",
                        "?   ejemplo/x [no test files]"]:

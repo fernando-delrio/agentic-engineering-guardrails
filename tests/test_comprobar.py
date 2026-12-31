@@ -170,5 +170,129 @@ class PruebasDeRotura(unittest.TestCase):
         self.assertIn("formato_invalido", comprobar.controlar_rotura(self.raiz).detalle)
 
 
+# Salidas reales, recortadas, de cada herramienta el 31/12/2026. Todas terminan en 0.
+TODO_SALTADO = {
+    "pytest": "s    [100%]\n1 skipped in 0.01s\n",
+    "playwright": "[1/1] e2e/dos.spec.js:2:6 › saltada\n  1 skipped\n",
+    "unittest": "Ran 1 test in 0.000s\n\nOK (skipped=1)\n",
+    "node": "ℹ tests 1\nℹ pass 0\nℹ fail 0\nℹ skipped 1\nℹ todo 0\n",
+    "node, por hacer": "ℹ tests 1\nℹ pass 0\nℹ fail 0\nℹ skipped 0\nℹ todo 1\n",
+    "vitest, con color": " Test Files  \x1b[33m1 skipped\x1b[39m (1)\n      Tests  \x1b[33m1 skipped\x1b[39m (1)\n",
+    "ninguna": "Ran 0 tests in 0.000s\n\nOK\n",
+}
+SALTADA_ALGUNA = {
+    "pytest": "1 passed, 1 skipped, 1 xfailed in 0.09s\n",
+    "playwright": "  1 skipped\n  3 passed (4.1s)\n",
+    "unittest": "Ran 3 tests in 0.000s\n\nOK (skipped=1)\n",
+    "node": "ℹ tests 2\nℹ pass 1\nℹ skipped 1\nℹ todo 0\n",
+    "vitest": " Test Files  1 passed (1)\n      Tests  1 passed | 1 skipped (2)\n",
+}
+NINGUNA_SALTADA = {
+    "pytest": "4 passed in 0.09s\n",
+    "unittest": "Ran 3 tests in 0.000s\n\nOK\n",
+    "node": "ℹ tests 2\nℹ pass 2\nℹ skipped 0\nℹ todo 0\n",
+    "sin resumen": "",
+    "fallo esperado": "1 xfailed in 0.08s\n",
+}
+
+
+class PruebasDeLasSaltadas(unittest.TestCase):
+    def setUp(self):
+        carpeta = tempfile.TemporaryDirectory()
+        self.addCleanup(carpeta.cleanup)
+        self.raiz = Path(carpeta.name)
+
+    def test_distingue_no_haber_probado_nada_de_haber_saltado_alguna(self):
+        for casos, esperado in ((TODO_SALTADO, "nada"), (SALTADA_ALGUNA, "una_parte"), (NINGUNA_SALTADA, "todo")):
+            for herramienta, salida in casos.items():
+                with self.subTest(herramienta=herramienta):
+                    self.assertEqual(comprobar.lo_probado(salida), esperado)
+
+    def proyecto_que_dice(self, salidas):
+        """Cada archivo de pruebas escribe lo suyo; con varios a la vez, todo junto, como pytest."""
+        _proyecto(self.raiz, "".join(_entrada(f"`{prueba}`") for prueba in salidas))
+        for prueba, salida in salidas.items():
+            _escribir(self.raiz, prueba, salida)
+        _escribir(self.raiz, "ejecutor.py", "import sys\nfor uno in sys.argv[1:]:\n    print(open(uno, encoding='utf-8').read())\n")
+        return comprobar.controlar_ejecucion(self.raiz)
+
+    def test_una_prueba_saltada_no_cuenta_como_que_pasa(self):
+        control = self.proyecto_que_dice({"tests/test_uno.py": "1 skipped in 0.01s"})
+        self.assertEqual(control.estado, auditar.FALLO)
+        self.assertIn("no han comprobado nada: tests/test_uno.py", control.detalle)
+
+    def test_la_saltada_no_se_esconde_detras_de_las_que_pasan(self):
+        control = self.proyecto_que_dice({"tests/test_uno.py": "1 skipped in 0.01s", "tests/test_dos.py": "1 passed in 0.01s"})
+        self.assertEqual(control.estado, auditar.FALLO)
+        self.assertIn("tests/test_uno.py", control.detalle)
+        self.assertNotIn("tests/test_dos.py", control.detalle)
+
+    def test_un_archivo_con_alguna_saltada_avisa_y_no_falla(self):
+        control = self.proyecto_que_dice({"tests/test_uno.py": "5 passed, 1 skipped in 0.01s"})
+        self.assertEqual(control.estado, auditar.AVISO)
+        self.assertIn("tests/test_uno.py", control.detalle)
+
+    def test_la_saltada_sale_aunque_otra_falle(self):
+        _proyecto(self.raiz, _entrada("`tests/test_uno.py`") + _entrada("`tests/test_dos.py`"))
+        _escribir(self.raiz, "tests/test_dos.py", "")
+        _escribir(self.raiz, "ejecutor.py", "import sys\nif 'tests/test_dos.py' in sys.argv:\n    print('FAILED tests/test_dos.py::a - assert 0\\n1 failed, 1 skipped in 0.1s')\n    sys.exit(1)\nprint('1 skipped in 0.1s')\n")
+        control = comprobar.controlar_ejecucion(self.raiz)
+        self.assertEqual(control.estado, auditar.FALLO)
+        self.assertIn("no pasan: tests/test_dos.py", control.detalle)
+        self.assertIn("no han comprobado nada: tests/test_uno.py", control.detalle)
+
+    def test_lo_que_escribe_la_aplicacion_no_es_un_resumen(self):
+        self.assertEqual(comprobar.lo_probado("importadas: 3 skipped\n4 passed in 0.09s\n"), "todo")
+
+    def test_en_el_registro_la_saltada_no_queda_como_que_pasa(self):
+        self.proyecto_que_dice({"tests/test_uno.py": "1 skipped in 0.01s"})
+        apuntado = (self.raiz / ".guardrails" / "eventos.jsonl").read_text(encoding="utf-8")
+        self.assertIn('"falla"', apuntado)
+        self.assertNotIn('"pasa"', apuntado)
+
+    def test_una_prueba_de_javascript_se_reconoce(self):
+        for nombre, extension in (("e2e/a.spec.js", "js"), ("a.test.mjs", "js"), ("a.test.jsx", "js"), ("a.test.tsx", "ts"), ("a.js", None)):
+            with self.subTest(nombre=nombre):
+                self.assertEqual(comprobar._extension(nombre), extension)
+
+
+class PruebasDelMotivoDeLaRotura(unittest.TestCase):
+    ROMPE = PruebasDeRotura.ROMPE
+
+    def setUp(self):
+        carpeta = tempfile.TemporaryDirectory()
+        self.addCleanup(carpeta.cleanup)
+        self.raiz = Path(carpeta.name)
+
+    def romper(self, al_romper, sin_romper="1 passed"):
+        ejecutor = f"import sys\nroto = 'return 2' in open('app.py').read()\nprint({{True: {al_romper!r}, False: {sin_romper!r}}}[roto])\nsys.exit(int(roto))\n"
+        _proyecto(self.raiz, _entrada("`tests/test_uno.py::test_uno`", self.ROMPE), "# -*- coding: utf-8 -*-\n" + ejecutor)
+        return comprobar.controlar_rotura(self.raiz)
+
+    def test_ensena_por_que_ha_fallado(self):
+        control = self.romper("FAILED tests/test_uno.py::test_uno - assert 2 == 1")
+        self.assertEqual(control.estado, auditar.OK)
+        self.assertIn("assert 2 == 1", control.detalle)
+
+    # Si no arranca, la prueba falla con cualquier rotura: no demuestra que vea esta.
+    def test_que_no_arranque_no_es_detectar(self):
+        for salida in (
+            "Error: browserType.launch: Executable doesn't exist at C:/x/chrome.exe",
+            "Error: Process from config.webServer was not able to start. Exit code: 1",
+            "Error: Timed out waiting 60000ms from config.webServer.",
+            "Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:4173/",
+            "ERROR tests/test_uno.py\n!!!! Interrupted: 1 error during collection !!!!",
+        ):
+            with self.subTest(salida=salida):
+                control = self.romper(salida)
+                self.assertEqual(control.estado, auditar.FALLO)
+                self.assertIn("falla_por_otra_cosa", control.detalle)
+
+    def test_una_prueba_saltada_no_se_puede_romper(self):
+        control = self.romper("FAILED x", sin_romper="1 skipped in 0.01s")
+        self.assertEqual(control.estado, auditar.FALLO)
+        self.assertIn("saltada", control.detalle)
+
+
 if __name__ == "__main__":
     unittest.main()

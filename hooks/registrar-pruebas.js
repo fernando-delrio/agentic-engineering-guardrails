@@ -34,6 +34,10 @@ const CARGO_SIN_PRUEBAS = /running 0 tests/
 const CARGO_CON_PRUEBAS = /running [1-9]\d* tests?/
 const ALGUNA_SALTADA = /\b\d+ skipped\b/
 const ALGUNA_PASADA = /\bpassed\b/
+// Playwright, Vitest y Jest: la línea del resumen entera, para no confundirla con algo que escriba la aplicación.
+const RESUMEN_TODO_SALTADO = /^\s*(Tests:?\s+)?\d+ skipped(\s*\(\d+\)|, \d+ total)?\s*$/m
+const NODE_SIN_NINGUNA_PASADA = /^(ℹ|#) pass 0\s*$/m
+const NODE_CON_SALTADAS = /^(ℹ|#) (skipped|todo) [1-9]/m
 const PAQUETE_SIN_PRUEBAS = /\[no test files\]/
 const PAQUETE_PROBADO = /^ok\s/m
 // pytest y unittest salen con 5 cuando no encuentran ninguna prueba.
@@ -100,7 +104,12 @@ const pruebasEjecutadas = (entrada, patrones) => {
   return { orden, alcance: alcanceDe(seleccion, hayQueRecortar) }
 }
 
-const isTodoSaltado = (orden, salida) => ES_DE_PYTHON.test(orden) && ALGUNA_SALTADA.test(salida) && !ALGUNA_PASADA.test(salida)
+const isResumenSaltado = (orden, salida) =>
+  RESUMEN_TODO_SALTADO.test(salida) || (ES_DE_PYTHON.test(orden) && ALGUNA_SALTADA.test(salida))
+
+const isTodoSaltado = (orden, salida) =>
+  (isResumenSaltado(orden, salida) && !ALGUNA_PASADA.test(salida)) ||
+  (NODE_SIN_NINGUNA_PASADA.test(salida) && NODE_CON_SALTADAS.test(salida))
 
 const isEjecucionVacia = (orden, salida) =>
   SIN_PRUEBAS.some((patron) => patron.test(salida)) ||

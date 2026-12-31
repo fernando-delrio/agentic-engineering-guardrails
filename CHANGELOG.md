@@ -1,5 +1,17 @@
 # Cambios
 
+## 0.18.0 — 31/12/2026 (en desarrollo)
+
+Una prueba saltada no ha comprobado nada.
+
+- **`/guardrails:comprobar` daba por buena una prueba saltada,** porque todas las herramientas terminan sin error aunque se lo salten todo. Ahora falla y dice cuál es, también si se ejecuta junto a otras que pasan. Si en un archivo solo se salta alguna, avisa.
+- **La tarjeta tenía el mismo agujero** con Playwright, Vitest, Jest y `node --test`: solo lo miraba en Python. Si todo está saltado, ya no dice que las pruebas pasaron.
+- **`--romper` enseña por qué falló la prueba.** Si no arrancó el navegador o la aplicación, o la prueba ni se cargó, el resultado es `falla_por_otra_cosa` y no «detecta».
+- **`/guardrails:mejorar`** no cierra una mejora si la prueba que la respalda está saltada.
+- **Pruebas de JavaScript reconocidas:** `.test.js`, `.spec.js` y sus variantes, con la clave `js`.
+- **Puede ponerse en rojo algo que antes salía en verde:** una prueba que solo corre en otro sistema y es la única que respalda un fallo.
+- **Límite:** se reconocen los resúmenes de pytest, unittest, `node --test`, Vitest, Jest y Playwright. Con otra herramienta solo cuenta el código de salida.
+
 ## 0.17.3 — 31/12/2026 (en desarrollo)
 
 Lo que sobra, avisado a tiempo: antes de subir y una vez al mes.

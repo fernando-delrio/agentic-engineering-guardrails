@@ -248,20 +248,16 @@ def _citada(raiz, titulo):
     return next(c for c in comprobar.comprobaciones_citadas(raiz) if c["titulo"] == titulo)
 
 
+FALTA_POR_ESTADO = {"falla": "la prueba citada no pasa", "nada": "la prueba citada está saltada: no comprueba nada"}
+
+
 def _falta_que_pase(raiz, abierta):
-    citada, ordenes = _citada(raiz, abierta["clave"]), comprobar.leer_ordenes(raiz)
-    extension = comprobar._extension(citada["referencias"][0])
-    if extension not in ordenes:
-        return ""
-    carpeta = comprobar.leer_carpetas(raiz).get(extension, "")
-    codigo, _ = comprobar.ejecutar_pruebas(raiz, ordenes[extension], citada["referencias"], carpeta)
-    if codigo:
-        return "la prueba citada no pasa"
-    return ""
+    estados = comprobar.probar_referencias(raiz, _citada(raiz, abierta["clave"])["referencias"]).values()
+    return next((falta for estado, falta in FALTA_POR_ESTADO.items() if estado in estados), "")
 
 
 def _falta_que_detecte(raiz, abierta):
-    resultado = comprobar._probar_rotura(raiz, _citada(raiz, abierta["clave"]), comprobar.leer_ordenes(raiz))
+    resultado, _ = comprobar.probar_rotura(raiz, _citada(raiz, abierta["clave"]))
     if resultado == "detecta":
         return ""
     return f"al reintroducir el fallo, el resultado es «{resultado}»"

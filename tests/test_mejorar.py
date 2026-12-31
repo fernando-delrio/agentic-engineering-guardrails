@@ -204,6 +204,14 @@ class PruebasQueEjecutanDeVerdad(ConProyecto):
         self._demostrar_con(PRUEBA_BUENA)
         self.assertEqual((self.raiz / "suma.py").read_bytes(), original)
 
+    def test_un_pendiente_no_se_cierra_con_una_prueba_saltada(self):
+        self.escribir("ERRORES_APRENDIDOS.md", FALLO.format(comprobacion="pendiente"))
+        self.empezar_la_primera(mejorar.PENDIENTE)
+        self.escribir("ERRORES_APRENDIDOS.md", FALLO.format(comprobacion=CITA))
+        self.escribir("tests/test_suma.py", "def test_suma():\n    print('1 skipped in 0.01s')\n")
+
+        self.assertIn("saltada", mejorar.cerrar(self.raiz).mensaje)
+
 
 def hora_iso(segundos):
     return datetime.fromtimestamp(time.time() + segundos, timezone.utc).isoformat().replace("+00:00", "Z")
