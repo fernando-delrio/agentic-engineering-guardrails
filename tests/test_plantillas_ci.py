@@ -99,7 +99,8 @@ class PruebasDeLasCI(unittest.TestCase):
         for nombre, version in (("ci_node.yml", r"knip@\d+\.\d+\.\d+"), ("ci_python.yml", r"vulture==\d+\.\d+")):
             trabajo = leer(PLANTILLAS / nombre).split("\n  sin_uso:\n", 1)[1].split("\n  listo:\n", 1)[0]
             self.assertRegex(trabajo, version)
-            self.assertIn("continue-on-error: true", trabajo)
+            # Sin apagar el trabajo: lo que no deja que pare es que «Listo» no lo cuenta.
+            self.assertNotIn("continue-on-error", trabajo)
             self.assertIn("informe: ${{ steps.mirar.outputs.informe }}", trabajo)
 
 

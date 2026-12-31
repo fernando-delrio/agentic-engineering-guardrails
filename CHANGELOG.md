@@ -9,7 +9,9 @@ Lo que sobra, avisado a tiempo: antes de subir y una vez al mes.
 - **`/guardrails:limpieza`:** código sin uso, excepciones a las normas por antigüedad y con su motivo, y órdenes citadas que ya no existen. Solo lee y no descarga nada sin permiso.
 - **Control nuevo en el auditor:** `AGENTS.md` o `CLAUDE.md` citan un `npm run` que ya no está en `package.json`. Da aviso, no fallo.
 - **Hay que copiar `sin_uso.py`, `barreras_ci.py`, `casilla_ci.py` y `tarjeta.py` en `.githooks/`** y añadir el trabajo «Sin uso» a la CI. Quien no lo añada no ve nada nuevo.
-- **Sin comprobar:** el trabajo no ha corrido en un pull request de GitHub, no lo ha revisado otro agente y la suite con modelo no se ha repetido.
+- **Comprobado en GitHub después de publicarla:** en dos pull requests de Node, la tarjeta avisó de lo que traía cada uno y de nada más, con la CI en verde.
+- **Corregido con esa prueba:** la plantilla de la CI hacía saltar el aviso «desactiva una barrera» por un `continue-on-error` que sobraba. Se ha quitado, y su prueba, que lo exigía, ahora lo prohíbe.
+- **Sin comprobar:** el trabajo de Python no ha corrido en GitHub, no lo ha revisado otro agente y la suite con modelo no se ha repetido.
 
 ## 0.17.2 — 30/12/2026 (en desarrollo)
 

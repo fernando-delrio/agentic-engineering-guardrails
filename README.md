@@ -138,7 +138,7 @@ Cada pieza, con sus límites, ejemplos y plantillas, en [docs/EN-DETALLE.md](doc
 - **No es un sandbox.** Los hooks leen el texto de una orden, no lo que hace: una escondida en un script pasa. Es una barrera contra descuidos.
 - **La CI para Node, probada en GitHub:** cuatro pull requests con un fallo puesto a propósito (una prueba rota, una clave, una librería vulnerable y un archivo sin formato). Cada uno se paró en su comprobación, y las demás siguieron en verde. La de Python aún no se ha ejecutado allí.
 - **Las casillas, probadas en un pull request real:** la de la CI se marcó sola al pasar la CI y se desmarcó al subir un cambio que la rompía. Esa prueba descubrió que «Las pruebas pasan» se quedaba marcada. Se arregló en la 0.17.2 y se repitió en el mismo PR: con la CI en rojo, las dos quedaron desmarcadas.
-- **El aviso de código sin uso** (0.17.3) se ha probado con `knip` y `vulture` reales en local. En un pull request de GitHub, todavía no.
+- **El aviso de código sin uso, probado en GitHub para Node:** dos pull requests, uno con un archivo que nadie usa y otro que quita la única llamada a una función. Cada tarjeta avisó solo de lo suyo, sin parar la CI y sin repetir lo que ya sobraba. Para Python, solo en local.
 - **Que el agente repita menos un error aún no está medido.** El ciclo funciona de punta a punta; las cifras llegarán con las sesiones.
 - **Probado solo en Claude Code.** Codex, Cursor y Windsurf cargan los mismos hooks según su documentación ([detalle](docs/INSTALAR.md)).
 - Versión **0.17.3**, en desarrollo.

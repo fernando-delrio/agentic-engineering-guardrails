@@ -136,7 +136,6 @@ jobs:
     name: Sin uso (solo avisa)
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    continue-on-error: true
     outputs:
       informe: ${{ steps.mirar.outputs.informe }}
     steps:
