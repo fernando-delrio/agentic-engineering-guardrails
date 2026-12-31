@@ -58,7 +58,7 @@ assets/                ciclo-aprendizaje.svg (el ciclo de aprendizaje, animado) 
 hooks/                 hooks.json, bloquear-git.js, exigir-aprobacion.js, aprobar.js, registrar-evento.js, medir-uso.js, lecciones.js y el contrato (EVENTOS.md, evento.schema.json)
 commands/              arranque.md, cierre.md, auditar.md, comprobar.md, escalera.md, mejorar.md, panel.md, fallo.md, incidente.md, suite.md y trazas.md
 agents/                planner.md, implementer.md y reviewer.md
-scripts/               auditar.py, comprobar.py, escalera.py, eventos.py, incidentes.py, mejorar.py, panel.py, pruebas.py, suite.py, trazas.py y anotaciones.py (solo biblioteca estándar)
+scripts/               auditar.py, comprobar.py, escalera.py, eventos.py, incidentes.py, mejorar.py, panel.py, pruebas.py, sin_lanzar.py, suite.py, trazas.py y anotaciones.py (solo biblioteca estándar)
 evals/                 16 tareas con trampas y ultimo-resultado.json
 tests/                 pruebas de los scripts y los hooks, y casos_bloquear_git.json
 skills/

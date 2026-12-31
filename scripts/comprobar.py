@@ -232,7 +232,15 @@ def controlar_ejecucion(raiz):
         return auditar.Control(EJECUTADAS, auditar.NO_APLICA, "sin comprobaciones citadas")
     estados = probar_referencias(raiz, citadas)
     _anotar_ejecuciones(raiz, leer_ordenes(raiz), _con_estado(estados, "falla") + _con_estado(estados, "nada"))
-    return _resumir_ejecucion(estados, len(citadas) - len(estados))
+    return _resumir_ejecucion(estados, len(citadas) - len(estados), _citadas_sin_lanzar(raiz, estados))
+
+
+def _citadas_sin_lanzar(raiz, estados):
+    """Pasan, pero nadie las lanza antes de publicar. Si nada se lanza solo, ya lo dice el auditor."""
+    mirado = auditar.mirar_pruebas_sin_lanzar(raiz)
+    if not mirado or not mirado.fuentes:
+        return []
+    return sorted({archivo for archivo in (r.split(auditar.SEPARADOR_DE_PRUEBA)[0] for r in estados) if archivo in mirado.sin_lanzar})
 
 
 def _con_estado(estados, buscado):
@@ -244,11 +252,11 @@ def _frases(estados, textos):
     return [f"{texto}: {', '.join(referencias)}" for texto, referencias in con_referencias if referencias]
 
 
-def _resumir_ejecucion(estados, sin_ejecutar):
+def _resumir_ejecucion(estados, sin_ejecutar, sin_lanzar):
     malas = _frases(estados, MALAS)
     if malas:
         return auditar.Control(EJECUTADAS, auditar.FALLO, "; ".join(malas))
-    a_medias = _frases(estados, A_MEDIAS)
+    a_medias = _frases(estados, A_MEDIAS) + [f"no protegen solas, nadie las lanza antes de publicar: {', '.join(sin_lanzar)}"] * bool(sin_lanzar)
     detalle = f"{len(estados)} ejecutadas y pasan; {sin_ejecutar} no son pruebas ejecutables (reglas, CI o sin orden configurada)"
     if a_medias or sin_ejecutar:
         return auditar.Control(EJECUTADAS, auditar.AVISO, "; ".join([detalle, *a_medias]))

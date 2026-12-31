@@ -1,5 +1,17 @@
 # Cambios
 
+## 0.18.2 — 31/12/2026 (en desarrollo)
+
+Una prueba que solo se lanza a mano no protege.
+
+- **Control nuevo en `/guardrails:auditar`, «Pruebas que nadie lanza»:** las que existen y ni la CI ni el pre-push ejecutan. Avisa, no falla. Sale de un caso real: una prueba que cazaba su fallo, pero nadie la lanzaba antes de publicar.
+- **`/guardrails:comprobar` lo dice también** si la prueba respalda un error aprendido.
+- **Si no entiende cómo se lanzan, dice «no se ha podido saber»** y enseña la orden. No cuentan un flujo que solo salta por horario o a mano, ni un paso que no para nada (`continue-on-error`, `|| true`).
+- **Lo que se lanza a mano a propósito** se apunta con su motivo en `.guardrails/config.json` (`solo_a_mano`). Sin motivo, sigue avisando.
+- **Probado en proyectos reales:** en uno con 336 archivos de prueba señaló los dos que faltaban y ninguno más. En repositorios públicos descubrió dos falsas alarmas, ya corregidas.
+- **Límite:** Python, JavaScript y TypeScript, con pytest, unittest, Vitest, Jest, `node --test` y Playwright. Lee texto y no ejecuta nada: no entiende las condiciones `if:` de los flujos.
+- **Descartado:** `/guardrails:fallo` no leerá informes de otros agentes. El ensayo enseñó que ese no era el hueco.
+
 ## 0.18.1 — 31/12/2026 (en desarrollo)
 
 - **Falsa alarma de la 0.18.0 en `/guardrails:comprobar`:** un programa citado junto a su prueba, como `scripts/lanzar.py`, se lanzaba como si fuera una prueba y podía salir como «no pasa». Ahora cuenta como «no es una prueba ejecutable». Siguen ejecutándose los que señalan una prueba (`archivo.py::test_algo`) y los que tienen orden propia.

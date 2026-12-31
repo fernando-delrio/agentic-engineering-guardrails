@@ -7,6 +7,7 @@ Salida: un informe y el código 0 sin fallos o 1 si algún control falla. Los av
 
 import argparse
 import difflib
+import importlib
 import json
 import re
 import sys
@@ -42,6 +43,8 @@ ESTADOS = (OK, AVISO, FALLO, NO_APLICA)
 PATRONES_DE_RESULTADOS = ("evals/resultados/*.json", "docs/evals/resultados/*.json", "docs/*/resultados/*.json")
 
 
+PRUEBAS_ENSENADAS = 5
+ORDENES_ENSENADAS = 3
 COPIAS_DE_LA_CI = ("barreras_ci.py", "sin_uso.py")
 ORDEN_CITADA = re.compile(r"\b(?:npm|pnpm|yarn|bun) run (\w[\w:.-]*)")
 MANIFIESTOS_DE_NODE = ("package.json", "*/package.json", "*/*/package.json")
@@ -346,6 +349,49 @@ def controlar_ci(raiz):
     return Control("CI", OK, "pruebas, claves, librerías y permisos")
 
 
+def mirar_pruebas_sin_lanzar(raiz):
+    """Lo que ve `sin_lanzar.py`, o None si el auditor se ha copiado sin él, como en la CI de un proyecto."""
+    vecino = Path(__file__).resolve().parent
+    if not (vecino / "sin_lanzar.py").exists():
+        return None
+    sys.path[:0] = [str(vecino)]
+    return importlib.import_module("sin_lanzar").mirar(raiz)
+
+
+def _enumerar(rutas, tope=PRUEBAS_ENSENADAS):
+    resto = len(rutas) - tope
+    ensenadas = ", ".join(rutas[:tope])
+    if resto > 0:
+        return f"{ensenadas} y {resto} más"
+    return ensenadas
+
+
+def _avisos_de_lanzamiento(mirado):
+    dudas = f"no se ha podido saber de {_enumerar(mirado.dudosas)}"
+    avisos = {
+        f"{_enumerar(mirado.sin_lanzar)}. Solo protegen si alguien las ejecuta a mano": mirado.sin_lanzar,
+        f"{dudas}: no entiendo {_enumerar([f'«{orden}»' for orden in mirado.no_entendidas], ORDENES_ENSENADAS)}": mirado.dudosas and mirado.no_entendidas,
+        f"{dudas}: se lanzan con un filtro": mirado.dudosas and not mirado.no_entendidas,
+        f"en solo_a_mano, sin motivo: {', '.join(mirado.sin_motivo)}": mirado.sin_motivo,
+    }
+    return [aviso for aviso, is_necesario in avisos.items() if is_necesario]
+
+
+def controlar_pruebas_sin_lanzar(raiz):
+    nombre, mirado = "Pruebas que nadie lanza", mirar_pruebas_sin_lanzar(raiz)
+    if mirado is None:
+        return Control(nombre, NO_APLICA, "falta sin_lanzar.py al lado del auditor")
+    if not mirado.total:
+        return Control(nombre, NO_APLICA, "sin pruebas de Python, JavaScript ni TypeScript; otros lenguajes no se miran")
+    notas = {
+        f"{len(mirado.solo_antes_de_subir)} solo antes de subir, y eso se puede saltar": mirado.solo_antes_de_subir,
+        f"{len(mirado.a_mano)} a mano, con su motivo": mirado.a_mano,
+    }
+    detalles = _avisos_de_lanzamiento(mirado) or [f"ninguna, de {mirado.total} archivos"]
+    estado = {True: AVISO, False: OK}[bool(_avisos_de_lanzamiento(mirado))]
+    return Control(nombre, estado, "; ".join([*detalles, *(nota for nota, archivos in notas.items() if archivos)]))
+
+
 CONTROLES = (
     controlar_documentos_base,
     controlar_claude_importa_agents,
@@ -355,6 +401,7 @@ CONTROLES = (
     controlar_tarjeta,
     controlar_casilla_de_la_ci,
     controlar_ci,
+    controlar_pruebas_sin_lanzar,
     controlar_rutas_citadas,
     controlar_ordenes_citadas,
     controlar_mapa_de_specs,
