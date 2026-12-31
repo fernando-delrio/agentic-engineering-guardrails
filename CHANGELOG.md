@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.18.1 — 31/12/2026 (en desarrollo)
+
+- **Falsa alarma de la 0.18.0 en `/guardrails:comprobar`:** un programa citado junto a su prueba, como `scripts/lanzar.py`, se lanzaba como si fuera una prueba y podía salir como «no pasa». Ahora cuenta como «no es una prueba ejecutable». Siguen ejecutándose los que señalan una prueba (`archivo.py::test_algo`) y los que tienen orden propia.
+- **Ensayada la 0.18 en un proyecto real:** se reintrodujeron dos fallos ya arreglados, en una copia, y sus pruebas los cazaron por el motivo correcto. Una de las dos solo se lanza a mano, y eso el plugin todavía no lo avisa.
+
 ## 0.18.0 — 31/12/2026 (en desarrollo)
 
 Una prueba saltada no ha comprobado nada.

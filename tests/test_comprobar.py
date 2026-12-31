@@ -241,6 +241,26 @@ class PruebasDeLasSaltadas(unittest.TestCase):
         self.assertIn("no pasan: tests/test_dos.py", control.detalle)
         self.assertIn("no han comprobado nada: tests/test_uno.py", control.detalle)
 
+    def test_un_programa_citado_junto_a_su_prueba_no_se_ejecuta_como_prueba(self):
+        _proyecto(self.raiz, _entrada("`tests/test_uno.py` y `scripts/lanzar.py`"))
+        _escribir(self.raiz, "scripts/lanzar.py", "")
+        _escribir(self.raiz, "ejecutor.py", "import sys\nprint('5 passed, 1 skipped in 0.1s')\nsys.exit(5 * (sys.argv[1:] == ['scripts/lanzar.py']))\n")
+        control = comprobar.controlar_ejecucion(self.raiz)
+        self.assertEqual(control.estado, auditar.AVISO)
+        self.assertIn("1 ejecutadas y pasan; 1 no son pruebas", control.detalle)
+
+    def test_se_ejecuta_si_senala_una_prueba_o_tiene_orden_propia(self):
+        ordenes = {"py": "a", "navegador.py": "b"}
+        for referencia, clave in (
+            ("scripts/paginas.py::test_ancho", "py"),
+            ("scripts/paginas.navegador.py", "navegador.py"),
+            ("tests/test_uno.py", "py"),
+            ("scripts/paginas.py", None),
+            ("README.md", None),
+        ):
+            with self.subTest(referencia=referencia):
+                self.assertEqual(comprobar._clave_de_la_orden(referencia, ordenes), clave)
+
     def test_lo_que_escribe_la_aplicacion_no_es_un_resumen(self):
         self.assertEqual(comprobar.lo_probado("importadas: 3 skipped\n4 passed in 0.09s\n"), "todo")
 

@@ -79,8 +79,10 @@ def _extension(referencia):
 
 
 def _clave_de_la_orden(referencia, ordenes):
-    archivo = referencia.split(auditar.SEPARADOR_DE_PRUEBA)[0]
-    propias = [clave for clave in ordenes if archivo.endswith(f".{clave}")]
+    archivo, _, prueba = referencia.partition(auditar.SEPARADOR_DE_PRUEBA)
+    is_prueba = bool(prueba or _extension(referencia))
+    # Un programa citado junto a su prueba no es una prueba, salvo que tenga una orden propia (`navegador.py`).
+    propias = [clave for clave in ordenes if archivo.endswith(f".{clave}") and (is_prueba or "." in clave)]
     return max(propias, key=len, default=_extension(referencia))
 
 
