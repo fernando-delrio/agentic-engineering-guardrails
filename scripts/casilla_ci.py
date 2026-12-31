@@ -20,7 +20,7 @@ import time
 from pathlib import Path
 from typing import NamedTuple
 
-VERSION = "0.17.2"
+VERSION = "0.17.3"
 
 VERDE, ROJA, PENDIENTE, SIN_DATOS = "verde", "roja", "pendiente", "sin_datos"
 ACABADAS_BIEN = ("SUCCESS", "NEUTRAL", "SKIPPED")

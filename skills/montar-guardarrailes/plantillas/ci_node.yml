@@ -1,5 +1,5 @@
 # Plantilla del plugin guardrails: copiar en .github/workflows/ci.yml y ajustar lo marcado con AJUSTAR.
-# Antes, copiar scripts/tarjeta.py y scripts/barreras_ci.py del plugin a .githooks/.
+# Antes, copiar scripts/tarjeta.py, scripts/barreras_ci.py y scripts/sin_uso.py del plugin a .githooks/.
 # En GitHub, marca como obligatorio solo el trabajo «Listo»: espera a todos los demás.
 name: CI
 
@@ -171,11 +171,35 @@ jobs:
       - name: El cambio no añade librerías con fallos conocidos
         run: python3 .githooks/barreras_ci.py --librerias "$RUNNER_TEMP/osv-scanner"
 
+  # Avisa y no para. AJUSTAR: di por dónde entra la aplicación (en Node, en knip.json) o avisará de más.
+  sin_uso:
+    name: Sin uso (solo avisa)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    outputs:
+      informe: ${{ steps.mirar.outputs.informe }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Qué deja de usarse con este cambio
+        id: mirar
+        run: |
+          base="$(python3 .githooks/barreras_ci.py --base)"
+          python3 .githooks/sin_uso.py --base "$base" --herramienta knip -- npx --yes knip@6.59.0 >> "$GITHUB_OUTPUT"
+
   listo:
     name: Listo
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [formato, lint, pruebas, compilar, navegador, claves, librerias]
+    needs: [formato, lint, pruebas, compilar, navegador, claves, librerias, sin_uso]
     # Sin esto, si otro trabajo falla este se salta, y GitHub puede dar por bueno un trabajo saltado.
     if: always()
     steps:

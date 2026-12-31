@@ -95,5 +95,13 @@ class PruebasDeLasCI(unittest.TestCase):
             self.assertEqual(texto.count("timeout-minutes:"), len(trabajos_de(texto)))
 
 
+    def test_lo_que_no_se_usa_se_mira_con_la_version_fijada_y_solo_avisa(self):
+        for nombre, version in (("ci_node.yml", r"knip@\d+\.\d+\.\d+"), ("ci_python.yml", r"vulture==\d+\.\d+")):
+            trabajo = leer(PLANTILLAS / nombre).split("\n  sin_uso:\n", 1)[1].split("\n  listo:\n", 1)[0]
+            self.assertRegex(trabajo, version)
+            self.assertIn("continue-on-error: true", trabajo)
+            self.assertIn("informe: ${{ steps.mirar.outputs.informe }}", trabajo)
+
+
 if __name__ == "__main__":
     unittest.main()

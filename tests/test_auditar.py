@@ -94,6 +94,36 @@ class PruebasDelAuditor(unittest.TestCase):
                 _escribir(self.raiz, ".github/workflows/ci.yml", (plantillas / nombre).read_text(encoding="utf-8"))
                 self.assertEqual(auditar.controlar_ci(self.raiz).estado, auditar.OK)
 
+    def test_una_copia_vieja_del_aviso_de_lo_que_no_se_usa_tambien(self):
+        _escribir(self.raiz, ".github/workflows/ci.yml", "permissions:\n  contents: read\n- run: pytest && gitleaks && osv-scanner\n")
+        _escribir(self.raiz, ".githooks/sin_uso.py", 'VERSION = "0.0.1"\n')
+        self.assertIn("sin_uso.py", auditar.controlar_ci(self.raiz).detalle)
+
+    def test_una_orden_citada_que_ya_no_existe_da_aviso(self):
+        _escribir(self.raiz, "package.json", '{"scripts": {"lint": "eslint ."}}')
+        _escribir(self.raiz, "AGENTS.md", "Pasa `npm run lint` y `npm run tipos`.\n")
+        control = auditar.controlar_ordenes_citadas(self.raiz)
+        self.assertEqual(control.estado, auditar.AVISO)
+        self.assertIn("AGENTS.md: npm run tipos", control.detalle)
+        self.assertNotIn("lint", control.detalle)
+
+    def test_una_orden_de_otra_carpeta_del_proyecto_si_existe(self):
+        _escribir(self.raiz, "frontend/package.json", '{"scripts": {"dev": "vite"}}')
+        _escribir(self.raiz, "node_modules/otra/package.json", '{"scripts": {"tipos": "tsc"}}')
+        _escribir(self.raiz, "AGENTS.md", "`cd frontend && npm run dev`. Después, npm run tipos.\n")
+        self.assertEqual(auditar.controlar_ordenes_citadas(self.raiz).detalle, "ya no existen: AGENTS.md: npm run tipos")
+
+    def test_sin_package_json_las_ordenes_no_aplican(self):
+        _escribir(self.raiz, "AGENTS.md", "`npm run dev`\n")
+        self.assertEqual(auditar.controlar_ordenes_citadas(self.raiz).estado, auditar.NO_APLICA)
+
+    def test_un_package_json_estropeado_no_rompe_el_auditor(self):
+        for texto in ("{malo", "[]", '{"scripts": null}'):
+            with self.subTest(texto=texto):
+                _escribir(self.raiz, "package.json", texto)
+                _escribir(self.raiz, "AGENTS.md", "`npm run dev`\n")
+                self.assertEqual(auditar.controlar_ordenes_citadas(self.raiz).estado, auditar.AVISO)
+
     def test_sin_pre_push_la_tarjeta_no_aplica(self):
         self.assertEqual(_estado(auditar.auditar(self.raiz), "Tarjeta antes de subir"), auditar.NO_APLICA)
 

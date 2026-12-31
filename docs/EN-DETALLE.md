@@ -12,12 +12,13 @@ Lo que el [README](../README.md) resume: qué hace cada hook, comando y skill, c
 | **Hook `exigir-aprobacion`** | Bloquea las acciones de `acciones_sensibles` hasta que la persona aprueba esa llamada concreta. Apagado mientras el proyecto no defina ninguna |
 | **Comando `/guardrails:arranque`** | Al llegar a un ordenador: rama, si hay que hacer `git pull`, lo último que se hizo y el siguiente paso (de `MEMORY.md`, el plan y la spec activa). No cambia nada |
 | **Comando `/guardrails:cierre`** | Antes de irse: pasa las pruebas, actualiza `MEMORY.md` y el plan, resume la sesión con sus tokens y su coste estimado, y da los comandos de commit y push |
-| **Comando `/guardrails:auditar`** | Mide si el arnés sigue al día con **catorce controles** (documentos base, una sola fuente de reglas, memoria, permisos, pre-push, tarjeta antes de subir, rutas citadas, mapa de specs, fallos con comprobación, evals, reglas repetidas y resultados de evals) y da un informe. Solo lee y no tiene dependencias. Sale con error si algo falla; los avisos no hacen fallar |
+| **Comando `/guardrails:auditar`** | Mide si el arnés sigue al día con **quince controles** (documentos base, una sola fuente de reglas, memoria, permisos, pre-push, tarjeta antes de subir, rutas citadas, órdenes citadas, mapa de specs, fallos con comprobación, evals, reglas repetidas y resultados de evals) y da un informe. Solo lee y no tiene dependencias. Sale con error si algo falla; los avisos no hacen fallar |
 | **Comando `/guardrails:tarjeta`** | La tarjeta de antes de subir: qué cambió, qué lo demuestra, qué no está comprobado, si hay trampas para salir en verde, qué rutas de riesgo se tocan (clave `rutas_de_riesgo`) y cuántas veces te ha pedido algo el agente. La misma sale en el `pre-push`. No bloquea |
 | **Comando `/guardrails:entrega`** | El mensaje del pull request con cada casilla unida a su prueba. Se publica solo el texto que apruebas, la casilla de la CI se marca y se desmarca sola, y la de las pruebas se desmarca si subes otro commit ([detalle](#la-entrega-casillas-que-no-pueden-mentir)) |
 | **Comando `/guardrails:comprobar`** | Ejecuta las pruebas que citan los fallos aprendidos y exige que pasen. Con `--romper` reintroduce el fallo (campo `Rompe:`) y exige que la prueba lo detecte: así se sabe que protege, no solo que existe |
 | **Comando `/guardrails:escalera`** | Dice en qué escalón está cada regla de `AGENTS.md`: mecánica (la vigila una prueba, un hook, la CI o un linter), documentada (solo remite a un documento) o prosa. Propone qué reglas subir a una comprobación y cuáles recortar. En desarrollo: es una heurística |
 | **Comando `/guardrails:panel`** | Abre en `127.0.0.1` una página que enseña en vivo qué agentes están dentro, cuáles han salido y qué se ha bloqueado, con una línea de tiempo por agente y una tabla de sesiones con sus tokens y su coste estimado. Arriba, «Lo que aprende»: cada error repetido con su estado (sin leer, anotado, en lección, en medida o aprendido) y las lecciones que entran en la próxima sesión. Lo alimentan los hooks del plugin con un [contrato cerrado](../hooks/EVENTOS.md): quién, qué herramienta y cuándo, nunca el comando. Los tokens son los que devolvió el proveedor y el coste, la estimación de Claude Code. En desarrollo |
+| **Comando `/guardrails:limpieza`** | Una vez al mes: código sin uso, excepciones a las normas (`eslint-disable`, `noqa`…) con su antigüedad y si llevan motivo, y órdenes `npm run` citadas que ya no existen. Solo lee: la persona elige qué se quita |
 | **Comando `/guardrails:mejorar`** | El ciclo de mejora del arnés: detecta señales, propone, espera la aprobación de una persona, mide antes y después y anota qué se conservó, qué no y qué se descartó. En desarrollo |
 | **Comando `/guardrails:trazas`** | Lee las transcripciones de Claude Code del proyecto, subagentes incluidos, y agrupa los errores que se repiten: herramienta, clase de error de una lista cerrada, veces, sesiones y una línea que leer de cada sesión distinta. No enseña nada del contenido. La persona anota el primer error de las líneas que lee, con un modo propio o uno de los 14 de la taxonomía MAST (`--modos` los lista), y `anotaciones.py` cuenta los modos de fallo. Los patrones del arnés pasan a `/guardrails:mejorar` como señal, que recuerda si nadie los ha leído. En desarrollo |
 | **Comando `/guardrails:incidente`** | Convierte un error real de un agente en una prueba del arnés: se propone en rojo, se arregla y lo acepta una persona en verde. En desarrollo |
@@ -174,7 +175,8 @@ La casilla «CI is green» vale lo que valga la CI. `montar-guardarrailes` deja 
 | Formato, Lint, Pruebas (dos versiones), Compilar, Navegador | Lo de siempre. Los dos últimos, solo si el proyecto los usa |
 | Claves (`gitleaks`) | Los commits del cambio añaden algo con forma de clave. Enseña el archivo y la línea, nunca la clave |
 | Librerías (`osv-scanner`) | El cambio añade una librería con un fallo conocido. Lo que ya había se cuenta y no para |
-| **Listo** | Alguno de los anteriores no ha pasado, se ha cancelado o se ha saltado |
+| Sin uso (`knip` o `vulture`) | **Nunca para, solo avisa en la tarjeta:** lo que deja de usarse por el cambio |
+| **Listo** | Alguno de los que paran no ha pasado, se ha cancelado o se ha saltado |
 
 En GitHub marcas como obligatorio **solo «Listo»**. Ese trabajo deja también la tarjeta en el resumen de la ejecución, para que quien revisa la vea sin instalar nada. Usa los scripts y las rutas delicadas de la rama de destino, no los que traiga el cambio, y no comenta en el PR: haría falta permiso de escritura.
 
@@ -183,6 +185,16 @@ En GitHub marcas como obligatorio **solo «Listo»**. Ese trabajo deja también 
 **Por dentro:** permisos de solo lectura, acciones fijadas por commit, descargas con su suma comprobada, `npm ci --ignore-scripts` y ningún título ni nombre de rama dentro de una orden.
 
 **Hasta dónde llega:** un PR puede cambiar la propia CI; la tarjeta lo marca como riesgo, pero lo tiene que ver una persona. Una clave que llega a la CI ya está publicada: hay que cambiarla. Sin archivo de versiones, «Librerías» para: o lo subes o quitas ese trabajo. La primera vez que lo hay, sus fallos se cuentan sin parar. En una rama nueva o reescrita no hay con qué comparar y se mira el historial entero. Las versiones de `gitleaks` y `osv-scanner` se suben a mano.
+
+### El código que nadie usa
+
+Se mira el proyecto antes y después del cambio y se enseña solo la diferencia: lo que se añade sin usar y lo que se queda sin uso al quitar a quien lo llamaba. Si solo lo llaman las pruebas, lo dice. Avisa y no para, porque hay falsos avisos y porque una pieza puede conectarse en el siguiente PR.
+
+- **«No se ha podido mirar» no es «nada».** Sale si la herramienta falla, si faltan las librerías, si no hay versión anterior o si `vulture` no entiende un archivo (lo salta y termina igual que si lo hubiera leído).
+- **Sin `knip.json` avisa de más:** `knip` tiene que suponer por dónde entra la aplicación, y la tarjeta lo recuerda.
+- **En Python** solo funciones, métodos, clases y propiedades; variables e importaciones las mira el lint. Lo que un framework llama por su nombre sale como falso aviso: va en `ignore_names`, en `[tool.vulture]`.
+- **Una función movida a otro archivo** sale como nueva si ya sobraba. Un archivo renombrado, no.
+- **Sin uso en el código no es sin uso en producción.** Eso lo dicen los registros de la aplicación.
 
 ## Quién prueba al arnés
 

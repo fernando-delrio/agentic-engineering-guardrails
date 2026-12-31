@@ -1,6 +1,6 @@
 # Agentic Engineering Guardrails
 
-[![CI](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml/badge.svg)](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml) [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE) [![Versión](https://img.shields.io/badge/versi%C3%B3n-0.17.2-informational.svg)](CHANGELOG.md) [![Suite](https://img.shields.io/badge/suite-47%2F48%20(30%2F12)-brightgreen.svg)](evals/ultimo-resultado.json) [![Plugin de Claude Code](https://img.shields.io/badge/plugin-Claude%20Code-d97757.svg)](https://code.claude.com/docs/en/plugins)
+[![CI](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml/badge.svg)](https://github.com/fernando-delrio/agentic-engineering-guardrails/actions/workflows/ci.yml) [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE) [![Versión](https://img.shields.io/badge/versi%C3%B3n-0.17.3-informational.svg)](CHANGELOG.md) [![Suite](https://img.shields.io/badge/suite-47%2F48%20(30%2F12)-brightgreen.svg)](evals/ultimo-resultado.json) [![Plugin de Claude Code](https://img.shields.io/badge/plugin-Claude%20Code-d97757.svg)](https://code.claude.com/docs/en/plugins)
 
 **La IA escribe el código. Este plugin ayuda a que puedas fiarte de él.**
 
@@ -82,6 +82,7 @@ El plugin para solo donde una decisión cambia algo:
 | Convertir un fallo en una prueba | `/guardrails:fallo`, `/guardrails:incidente` y `/guardrails:comprobar` |
 | Construir algo nuevo con spec, plan y dos aprobaciones | la skill `flujo-sdd`, con los agentes `planner`, `implementer` y `reviewer` |
 | Montarlo en un proyecto, con una CI para Node o Python | pide «monta los guardarraíles» (skill `montar-guardarrailes`) |
+| Quitar lo que sobra: código sin uso y excepciones viejas | `/guardrails:limpieza`, y un aviso en cada pull request |
 | Medir el arnés y verlo en vivo | `/guardrails:auditar`, `/guardrails:suite`, `/guardrails:escalera` y `/guardrails:panel` |
 | Empezar y cerrar el día | `/guardrails:arranque` y `/guardrails:cierre` |
 
@@ -137,9 +138,10 @@ Cada pieza, con sus límites, ejemplos y plantillas, en [docs/EN-DETALLE.md](doc
 - **No es un sandbox.** Los hooks leen el texto de una orden, no lo que hace: una escondida en un script pasa. Es una barrera contra descuidos.
 - **La CI para Node, probada en GitHub:** cuatro pull requests con un fallo puesto a propósito (una prueba rota, una clave, una librería vulnerable y un archivo sin formato). Cada uno se paró en su comprobación, y las demás siguieron en verde. La de Python aún no se ha ejecutado allí.
 - **Las casillas, probadas en un pull request real:** la de la CI se marcó sola al pasar la CI y se desmarcó al subir un cambio que la rompía. Esa prueba descubrió que «Las pruebas pasan» se quedaba marcada. Se arregló en la 0.17.2 y se repitió en el mismo PR: con la CI en rojo, las dos quedaron desmarcadas.
+- **El aviso de código sin uso** (0.17.3) se ha probado con `knip` y `vulture` reales en local. En un pull request de GitHub, todavía no.
 - **Que el agente repita menos un error aún no está medido.** El ciclo funciona de punta a punta; las cifras llegarán con las sesiones.
 - **Probado solo en Claude Code.** Codex, Cursor y Windsurf cargan los mismos hooks según su documentación ([detalle](docs/INSTALAR.md)).
-- Versión **0.17.2**, en desarrollo.
+- Versión **0.17.3**, en desarrollo.
 
 ## De dónde sale
 

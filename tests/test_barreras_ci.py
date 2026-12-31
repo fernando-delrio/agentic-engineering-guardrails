@@ -200,5 +200,62 @@ class PruebasDelResumen(unittest.TestCase):
         self.assertEqual([linea for linea in lineas if "aprobado" in linea and not linea.startswith("    ")], [])
 
 
+class PruebasDeLoQueNoSeUsa(unittest.TestCase):
+    def lineas(self, resultado="success", **informe):
+        salidas = {"informe": json.dumps(informe)} if informe else {}
+        necesita_todo = json.dumps({"pruebas": {"result": "success", "outputs": {}}, "sin_uso": {"result": resultado, "outputs": salidas}})
+        with (
+            mock.patch.object(tarjeta, "cambios_de_la_subida", return_value=[]),
+            mock.patch.object(tarjeta, "_diff_de", return_value=""),
+            mock.patch.object(tarjeta, "_mensajes_de", return_value=""),
+            mock.patch.object(barreras_ci, "_patrones_de_la_base", return_value=()),
+        ):
+            return barreras_ci.escribir_resumen(Path("."), PADRE, necesita_todo)
+
+    def hallazgo(self, **cambios):
+        return {"tipo": "archivo", "archivo": "src/envio.js", "nombre": "", "solo_pruebas": False, **cambios}
+
+    def test_sale_en_la_tarjeta(self):
+        texto = self.lineas(mirado=True, nuevos=[self.hallazgo(solo_pruebas=True)], total=1, nota="")
+        self.assertIn("! Sin uso: archivo src/envio.js (solo lo usan las pruebas o las herramientas)", texto)
+
+    def test_una_funcion_dice_su_nombre_y_su_archivo(self):
+        texto = self.lineas(mirado=True, nuevos=[self.hallazgo(tipo="exportación", nombre="sumar")], total=1, nota="")
+        self.assertIn("exportación sumar en src/envio.js", texto)
+
+    def test_si_no_se_ha_podido_mirar_no_dice_que_no_hay_nada(self):
+        for caso in ({"mirado": False, "motivo": "knip ha fallado", "nuevos": []}, {}, {"mirado": True}, {"mirado": True, "nuevos": ["x"]}):
+            with self.subTest(caso=caso):
+                texto = self.lineas(**caso)
+                self.assertIn("Sin uso: no se ha podido mirar", texto)
+                self.assertNotIn("nada nuevo", texto)
+
+    def test_haber_mirado_sin_encontrar_nada_se_dice(self):
+        self.assertIn("· Sin uso: nada nuevo", self.lineas(mirado=True, nuevos=[], total=0, nota=""))
+
+    def test_un_nombre_raro_no_escribe_en_el_resumen(self):
+        texto = self.lineas(mirado=True, nuevos=[self.hallazgo(archivo="src/a\n# Aprobado.js")], total=1, nota="")
+        self.assertNotIn("\n# Aprobado", texto)
+
+    def test_no_cuenta_como_demostrado_ni_como_fallo(self):
+        texto = self.lineas("failure")
+        self.assertNotIn("sin_uso", texto)
+
+    def test_no_para_la_subida(self):
+        self.assertEqual(callado(barreras_ci.esta_listo, necesita(pruebas="success", sin_uso="failure"))[0], barreras_ci.PASA)
+
+    def test_solo_el_aviso_no_basta_para_estar_listo(self):
+        self.assertEqual(callado(barreras_ci.esta_listo, necesita(sin_uso="success"))[0], barreras_ci.PARA)
+
+    def test_un_proyecto_sin_ese_trabajo_no_ve_nada(self):
+        with (
+            mock.patch.object(tarjeta, "cambios_de_la_subida", return_value=[]),
+            mock.patch.object(tarjeta, "_diff_de", return_value=""),
+            mock.patch.object(tarjeta, "_mensajes_de", return_value=""),
+            mock.patch.object(barreras_ci, "_patrones_de_la_base", return_value=()),
+        ):
+            self.assertNotIn("Sin uso", barreras_ci.escribir_resumen(Path("."), PADRE, necesita(pruebas="success")))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,5 +1,16 @@
 # Cambios
 
+## 0.17.3 — 31/12/2026 (en desarrollo)
+
+Lo que sobra, avisado a tiempo: antes de subir y una vez al mes.
+
+- **La tarjeta de la CI dice qué deja de usarse con el cambio.** Compara el antes y el después con `knip` o `vulture` y enseña solo lo nuevo. Avisa y nunca para, ni cuenta para «Listo».
+- **Si no se ha podido mirar, lo dice.** `vulture` salta un archivo con la sintaxis rota y termina como si nada: aquí sale como no mirado.
+- **`/guardrails:limpieza`:** código sin uso, excepciones a las normas por antigüedad y con su motivo, y órdenes citadas que ya no existen. Solo lee y no descarga nada sin permiso.
+- **Control nuevo en el auditor:** `AGENTS.md` o `CLAUDE.md` citan un `npm run` que ya no está en `package.json`. Da aviso, no fallo.
+- **Hay que copiar `sin_uso.py`, `barreras_ci.py`, `casilla_ci.py` y `tarjeta.py` en `.githooks/`** y añadir el trabajo «Sin uso» a la CI. Quien no lo añada no ve nada nuevo.
+- **Sin comprobar:** el trabajo no ha corrido en un pull request de GitHub, no lo ha revisado otro agente y la suite con modelo no se ha repetido.
+
 ## 0.17.2 — 30/12/2026 (en desarrollo)
 
 Lo que enseñó la primera entrega en un pull request real.

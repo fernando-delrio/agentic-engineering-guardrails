@@ -21,10 +21,12 @@ from typing import NamedTuple
 
 import tarjeta
 
-VERSION = "0.17.2"
+VERSION = "0.17.3"
 
 BIEN = "success"
 CON_PRUEBAS = ("pruebas", "navegador")
+# Avisa y no para: sus fallos y sus aciertos no cuentan para «Listo».
+SIN_USO = "sin_uso"
 PASA, PARA = 0, 1
 SIN_ARCHIVO_DE_VERSIONES = 128
 LARGO_DE_UN_COMMIT = 40
@@ -209,7 +211,7 @@ def _juzgar_librerias(antes, despues):
 
 
 def _resultados(necesita):
-    return {trabajo: datos.get("result") or "sin resultado" for trabajo, datos in json.loads(necesita).items()}
+    return {trabajo: datos.get("result") or "sin resultado" for trabajo, datos in json.loads(necesita).items() if trabajo != SIN_USO}
 
 
 def esta_listo(necesita):
@@ -260,6 +262,33 @@ def _lineas(etiqueta, lineas):
     return [*a_la_vista, f"  … y {len(lineas) - MAX_LINEAS_POR_BLOQUE} más"]
 
 
+def _describir_sin_uso(hallazgo):
+    nombre, archivo = hallazgo.get("nombre"), hallazgo.get("archivo")
+    donde = " en ".join(filter(None, (nombre, archivo)))
+    coletilla = {True: " (solo lo usan las pruebas o las herramientas)"}.get(hallazgo.get("solo_pruebas"), "")
+    return tarjeta._linea(tarjeta.AVISO, f"{hallazgo.get('tipo')} {donde}{coletilla}")
+
+
+def _se_ha_mirado(informe):
+    if not isinstance(informe, dict) or informe.get("mirado") is not True or not isinstance(informe.get("nuevos"), list):
+        return False
+    return all(isinstance(uno, dict) for uno in informe["nuevos"])
+
+
+def _lo_que_no_se_usa(necesita):
+    datos = json.loads(necesita).get(SIN_USO)
+    if datos is None:
+        return []
+    informe = tarjeta._leer_json((datos.get("outputs") or {}).get("informe") or "null")
+    if not _se_ha_mirado(informe):
+        motivo = (isinstance(informe, dict) and informe.get("motivo")) or "el trabajo no ha dejado su informe"
+        return [tarjeta._linea(tarjeta.INFO, f"no se ha podido mirar: {motivo}")]
+    if not informe["nuevos"]:
+        return [tarjeta._linea(tarjeta.INFO, "nada nuevo")]
+    notas = [tarjeta._linea(tarjeta.INFO, nota) for nota in (informe.get("nota"),) if nota]
+    return [*notas, *map(_describir_sin_uso, informe["nuevos"])]
+
+
 def escribir_resumen(raiz, base, necesita):
     rango, resultados = f"{base}..HEAD", _resultados(necesita)
     cambios = tarjeta.cambios_de_la_subida(raiz, rango)
@@ -269,6 +298,7 @@ def escribir_resumen(raiz, base, necesita):
         *_lineas("Demostrado", _lo_demostrado(resultados)),
         *_lineas("Sin comprobar", _lo_que_falta(resultados)),
         *_lineas("Ojo", trampas),
+        *_lineas("Sin uso", _lo_que_no_se_usa(necesita)),
         *_lineas("Riesgo", _riesgo(cambios, _patrones_de_la_base(raiz, base))),
     ]
     literal = "\n".join(LITERAL + tarjeta._en_una_linea(linea) for linea in cuerpo)

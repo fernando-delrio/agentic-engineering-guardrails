@@ -42,7 +42,9 @@ ESTADOS = (OK, AVISO, FALLO, NO_APLICA)
 PATRONES_DE_RESULTADOS = ("evals/resultados/*.json", "docs/evals/resultados/*.json", "docs/*/resultados/*.json")
 
 
-BARRERAS = "barreras_ci.py"
+COPIAS_DE_LA_CI = ("barreras_ci.py", "sin_uso.py")
+ORDEN_CITADA = re.compile(r"\b(?:npm|pnpm|yarn|bun) run (\w[\w:.-]*)")
+MANIFIESTOS_DE_NODE = ("package.json", "*/package.json", "*/*/package.json")
 CARPETA_DE_LA_CI = Path(".github") / "workflows"
 COMENTARIO_DE_YAML = re.compile(r"^\s*#.*$", re.MULTILINE)
 # Reconoce herramientas por su nombre: una CI escrita de otra forma puede hacer lo mismo, y por eso solo avisa.
@@ -125,6 +127,40 @@ def controlar_rutas_citadas(raiz):
     if inexistentes:
         return Control("Rutas que citan AGENTS.md y CLAUDE.md", FALLO, "; ".join(inexistentes))
     return Control("Rutas que citan AGENTS.md y CLAUDE.md", OK, "todas existen")
+
+
+def _guiones_de(manifiesto):
+    try:  # norma: permitir try -- un package.json estropeado no puede tumbar el resto de controles
+        datos = json.loads(_leer(manifiesto))
+    except json.JSONDecodeError:
+        return set()
+    if not isinstance(datos, dict):
+        return set()
+    return set(datos.get("scripts") or {})
+
+
+def _manifiestos_de_node(raiz):
+    return [ruta for patron in MANIFIESTOS_DE_NODE for ruta in raiz.glob(patron) if "node_modules" not in ruta.relative_to(raiz).parts]
+
+
+def ordenes_que_faltan(raiz):
+    manifiestos = _manifiestos_de_node(raiz)
+    if not manifiestos:
+        return []
+    # Basta con que exista en alguna carpeta: la cita no siempre dice en cuál se lanza.
+    existentes = set().union(*map(_guiones_de, manifiestos))
+    citadas = {(documento, nombre.rstrip(".:")) for documento in ("AGENTS.md", "CLAUDE.md") for nombre in ORDEN_CITADA.findall(_leer(raiz / documento))}
+    return [f"{documento}: npm run {nombre}" for documento, nombre in sorted(citadas) if nombre not in existentes]
+
+
+def controlar_ordenes_citadas(raiz):
+    nombre = "Órdenes que citan AGENTS.md y CLAUDE.md"
+    if not _manifiestos_de_node(raiz):
+        return Control(nombre, NO_APLICA, "sin package.json")
+    faltan = ordenes_que_faltan(raiz)
+    if faltan:
+        return Control(nombre, AVISO, f"ya no existen: {'; '.join(faltan)}")
+    return Control(nombre, OK, "todas existen")
 
 
 def controlar_mapa_de_specs(raiz):
@@ -289,11 +325,13 @@ def _sin_archivo_de_versiones(raiz):
     ]
 
 
-def _barreras_viejas(raiz):
-    copia, del_plugin = raiz / ".githooks" / BARRERAS, _version_de(Path(__file__).resolve().parent / BARRERAS)
-    if not copia.exists() or not del_plugin or _version_de(copia) == del_plugin:
-        return []
-    return [f"volver a copiar .githooks/{BARRERAS} ({del_plugin})"]
+def _es_copia_vieja(raiz, archivo):
+    copia, del_plugin = raiz / ".githooks" / archivo, _version_de(Path(__file__).resolve().parent / archivo)
+    return bool(copia.exists() and del_plugin and _version_de(copia) != del_plugin)
+
+
+def _copias_viejas(raiz):
+    return [f"volver a copiar .githooks/{archivo}" for archivo in COPIAS_DE_LA_CI if _es_copia_vieja(raiz, archivo)]
 
 
 def controlar_ci(raiz):
@@ -302,7 +340,7 @@ def controlar_ci(raiz):
         return Control("CI", AVISO, "sin .github/workflows: nada se comprueba fuera de este ordenador")
     texto = "\n".join(COMENTARIO_DE_YAML.sub("", _leer(archivo)) for archivo in archivos)
     faltan = [nombre for nombre, patron in LO_QUE_MIRA_UNA_CI if not patron.search(texto)]
-    faltan += _sin_archivo_de_versiones(raiz) + _barreras_viejas(raiz)
+    faltan += _sin_archivo_de_versiones(raiz) + _copias_viejas(raiz)
     if faltan:
         return Control("CI", AVISO, f"falta: {', '.join(faltan)}")
     return Control("CI", OK, "pruebas, claves, librerías y permisos")
@@ -318,6 +356,7 @@ CONTROLES = (
     controlar_casilla_de_la_ci,
     controlar_ci,
     controlar_rutas_citadas,
+    controlar_ordenes_citadas,
     controlar_mapa_de_specs,
     controlar_errores_aprendidos,
     controlar_evals,
